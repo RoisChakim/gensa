@@ -84,11 +84,6 @@
         </section>
 
         <section id="accountContent" hidden>
-          <p class="message" id="smtpWarning" role="status" hidden>
-            SMTP belum dikonfigurasi — email reset password belum bisa dikirim.
-            Isi SMTP_HOST, SMTP_USER, dan SMTP_PASS di .env server.
-          </p>
-
           <div class="card">
             <h3>Buat Akun Baru</h3>
             <p class="hint">Isi email, pilih peran, dan tentukan wilayah sesuai akses pengguna.</p>
@@ -134,7 +129,7 @@
               </fieldset>
             </form>
 
-            <p class="form-note" id="passwordHint">Password sementara dibuat otomatis oleh server dan dikirim ke email akun baru (jika SMTP aktif). Anda tetap bisa melihatnya lewat ikon mata sesaat setelah akun dibuat.</p>
+            <p class="form-note" id="passwordHint">Password sementara dibuat otomatis oleh server dan dikirim ke email akun baru. Anda tetap bisa melihatnya lewat ikon mata sesaat setelah akun dibuat.</p>
 
             <div class="result-bar" id="resultCard" role="status" aria-live="polite" hidden>
               <p class="result-bar-text" id="resultSummary"></p>
@@ -910,7 +905,7 @@
         });
         byId('resultEmailStatus').textContent = data.email_terkirim
           ? 'Email berisi akun & password sementara sudah dikirim ke ' + createdEmail + '.'
-          : 'Email belum terkirim (SMTP belum aktif atau gagal kirim). Salin password di bawah dan berikan manual.';
+          : 'Email belum terkirim. Salin password di bawah dan berikan manual.';
         byId('resultSummary').textContent = data.email_terkirim
           ? 'Akun ' + createdEmail + ' berhasil dibuat. Email & password sementara sudah dikirim.'
           : 'Akun ' + createdEmail + ' berhasil dibuat, tetapi email belum terkirim. Klik ikon mata untuk melihat password sementara.';
@@ -1050,17 +1045,6 @@
         byId('appView').style.display = 'block';
 
         if (!isAdmin) return;
-
-        try {
-          const sistem = await api('/api/sistem');
-          byId('smtpWarning').hidden = sistem.smtp_terkonfigurasi !== false;
-        } catch (error) {
-          if (!redirecting) {
-            showMessage('pageError', 'Status SMTP belum dapat dimuat. Muat ulang halaman untuk mencoba lagi.');
-          }
-        }
-
-        if (redirecting) return;
 
         try {
           await loadWilayah();

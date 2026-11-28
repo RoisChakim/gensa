@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gensa-v16';
+const CACHE_NAME = 'gensa-v17';
 const CORE = [
   '/login.html',
   '/dashboard.html',

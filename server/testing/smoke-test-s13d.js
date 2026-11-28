@@ -335,13 +335,11 @@ async function main() {
     assert.equal(status[5], 429, 'Permintaan ke-6 untuk email yang sama harus 429.');
   });
 
-  await check('Halaman: akun memuat peringatan SMTP, materi memuat penanda Admin', async () => {
+  await check('Halaman: akun tanpa banner SMTP, materi memuat penanda Admin', async () => {
     const akun = await request('GET', '/akun.html', undefined, adminCookie);
     assert.equal(akun.response.status, 200);
-    assert.ok(akun.text.includes('id="smtpWarning"'),
-      'akun.html harus memuat peringatan SMTP.');
-    assert.ok(akun.text.includes('/api/sistem'),
-      'akun.html harus memeriksa status sistem.');
+    assert.ok(!akun.text.includes('id="smtpWarning"'),
+      'akun.html tidak lagi menampilkan banner peringatan SMTP.');
 
     const materi = await request('GET', '/materi.html', undefined, kelompokCookie);
     assert.equal(materi.response.status, 200);
