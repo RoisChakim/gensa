@@ -1,7 +1,9 @@
 # Deploy GENSA ke Vercel (uji coba)
 
-> Status: kode sudah siap deploy. Yang belum: akun Neon (database) dan
-> akses Vercel — keduanya perlu dibuat pengguna (lihat Langkah 1–2).
+> Status: adapter API dan rate limit persisten di PostgreSQL tersedia, tetapi
+> upload foto masih memakai disk lokal. Siapkan object storage persisten sebelum
+> deployment produksi serverless. Akses database dan hosting perlu dikonfigurasi
+> pemilik.
 > Jangan pernah commit `.env` atau menaruh kredensial asli di repo.
 
 ## Yang sudah disiapkan di repo
@@ -11,15 +13,15 @@
 - `server/vercel.json` — rewrite `/api/*` dan `/` ke `/api/index`.
   Halaman statis (`login.html`, `jadwal.html`, …) dilayani langsung dari
   `server/public/` oleh Vercel.
-- `server/index.js` — perubahan kecil khusus deploy (semua sudah dites,
-  smoke test S1/S3–S10 lulus, tidak ada regresi):
-  - `server.listen()` hanya jalan bila berkas dijalankan langsung
-    (`node server/index.js`); bila di-require, modul mengekspor handler.
-  - `TRUST_PROXY=1`: protokol dibaca dari `x-forwarded-proto` untuk cek
-    Origin dan flag `Secure` pada cookie. Tanpa ini, semua POST dari
-    browser di Vercel ditolak 403 (TLS berakhir di edge Vercel).
-  - `APP_URL`: basis URL publik untuk tautan reset password. Bila kosong,
-    tetap pakai alamat lokal seperti dulu.
+- `server/index.js` & `server/routes/index.js` — bootstrap server dan dispatcher
+  rute (arsitektur MVC di `controllers/`, `models/`, `middleware/`):
+  - `server.listen()` hanya jalan bila berkas `server/index.js` dijalankan
+    langsung (`node index.js`); bila di-require, modul mengekspor handler.
+  - `TRUST_PROXY=1` (`middleware/http.js`): protokol dibaca dari
+    `x-forwarded-proto` untuk cek Origin dan flag `Secure` pada cookie. Tanpa
+    ini, semua POST dari browser di Vercel ditolak 403 (TLS berakhir di edge Vercel).
+  - `APP_URL` (`controllers/auth.js`): basis URL publik untuk tautan reset
+    password. Bila kosong, tetap pakai alamat lokal seperti dulu.
   - Sesi tetap di database (bukan memori), jadi aman dipakai serverless.
   - Halaman memakai fetch relatif (`/api/...`), jadi jalan di domain apa
     pun.
@@ -131,19 +133,16 @@ Seed membuat: Daerah Contoh, 3 desa + 3 kelompok contoh, akun admin, dan
 
 - **Login Google tidak aktif** (butuh kredensial OAuth + redirect URI
   `https://<domain>/api/auth/google/callback` di Google Cloud Console).
-- **Reset password belum kirim email** (M4 dari review): tautan reset hanya
-  muncul di log runtime Vercel (dashboard → project → Logs). Admin bisa
-  ambil dari sana bila diperlukan.
-- **Bug R8 (belum diperbaiki):** hapus generus yang punya riwayat absensi/
-  nilai gagal (error database). Jangan hapus generus yang sudah ada
-  riwayatnya selama uji coba.
-- **Rate limit login per-instans:** perlindungan brute-force disimpan di
-  memori tiap function — di serverless, tiap instans punya hitungannya
-  sendiri. Untuk uji coba tidak masalah; untuk produksi perlu
-  dipindah ke database.
-- **Ikon PWA** (`icon-192.png`, `icon-512.png`) belum ada di GitHub
-  (konektor tidak bisa push file biner) — upload lewat web GitHub dulu,
-  kalau tidak manifest akan 404 untuk ikon (tidak fatal).
+- **Reset password mendukung SMTP:** isi konfigurasi pada bagian SMTP dan
+  uji pengiriman nyata sebelum digunakan. Jangan memakai fallback log di produksi.
+- **Hapus generus ber-riwayat sudah diperbaiki:** baris anak dihapus dalam transaksi.
+- **Rate limit persisten di database:** perlindungan brute-force login, izin
+  publik, dan reset password kini disimpan di tabel PostgreSQL `rate_limits`
+  (migrasi `014_rate_limits.sql`), sehingga tetap terjaga antar restart dan
+  multi-instans serverless.
+- **Ikon PWA** tersedia di `server/public/`, ikutkan kedua PNG saat deploy.
+- **Foto:** upload lokal belum cocok untuk filesystem serverless; perlu
+  integrasi object storage atau hosting dengan disk persisten.
 - **Cold start Neon:** setelah 5 menit tidak dipakai, query pertama
   butuh beberapa detik untuk membangunkan database.
 - **Biaya:** $0 — Vercel Hobby + Neon Free. Tidak ada kartu yang

@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Laporan Kehadiran — GENSA</title>
   <link rel="manifest" href="/manifest.json"><meta name="theme-color" content="#8A5A33">
-    <link rel="stylesheet" href="/app.css">
+  <link rel="stylesheet" href="/app.css">
+  <script src="/nav-shell.js"></script>
   <style>
     .dates{display:grid;gap:16px}
     @media (min-width:600px){.dates{grid-template-columns:1fr 1fr}}
@@ -83,8 +84,15 @@
 
     
 
+    <p id="pesan" role="status" aria-live="polite"></p>
+
     <div id="hasil" hidden>
       <p id="info"></p>
+      <div class="buttons">
+        <a id="bagikan-wa" class="btn secondary" target="_blank" rel="noopener noreferrer">Bagikan ke WhatsApp</a>
+        <button id="salin-wa" type="button">Salin pesan</button>
+      </div>
+      <p class="meta">Bagikan rekap kelompok yang ditampilkan. Pilih penerima dan kirim pesannya di WhatsApp.</p>
 
       <section aria-labelledby="judul-rekap">
         <h2 id="judul-rekap">Rekap Kehadiran</h2>
@@ -275,6 +283,17 @@
       }
 
       hasil.hidden = false;
+      const teks = ['Laporan Kehadiran GENSA', info.textContent, '',
+        ...data.rekap.map(row =>
+          `${row.kelompok} (${row.desa}): ${row.generus} generus, ` +
+          `${row.pertemuan} pertemuan, rata-rata hadir ${persen(row.rata_persen)}%`
+        ),
+      ];
+      if (!data.rekap.length) teks.push('Belum ada data untuk ditampilkan.');
+      const pesanWa = teks.join('\n');
+      const tautanWa = document.getElementById('bagikan-wa');
+      tautanWa.href = 'https://wa.me/?text=' + encodeURIComponent(pesanWa);
+      tautanWa.dataset.teks = pesanWa;
     }
 
     async function muatLaporan() {
@@ -326,14 +345,17 @@
     }
 
     function isiTanggal(awal, akhir) {
+      hasil.hidden = true;
       dari.value = tanggalInput(awal);
       sampai.value = tanggalInput(akhir);
       sampai.setCustomValidity('');
       beriPesan('');
     }
 
-    dari.addEventListener('input', () => sampai.setCustomValidity(''));
-    sampai.addEventListener('input', () => sampai.setCustomValidity(''));
+    form.addEventListener('input', () => {
+      hasil.hidden = true;
+      sampai.setCustomValidity('');
+    });
 
     document.getElementById('minggu-ini').addEventListener('click', () => {
       const senin = new Date();
@@ -368,6 +390,18 @@
       if (!params) return;
 
       window.location.assign(`/api/laporan.xlsx?${params.toString()}`);
+    });
+
+    document.getElementById('salin-wa').addEventListener('click', async () => {
+      const teks = document.getElementById('bagikan-wa').dataset.teks || '';
+      if (!teks) return;
+      try {
+        if (!navigator.clipboard || !navigator.clipboard.writeText) throw new Error();
+        await navigator.clipboard.writeText(teks);
+        beriPesan('Pesan laporan berhasil disalin.');
+      } catch {
+        beriPesan('Gagal menyalin otomatis. Gunakan tombol Bagikan ke WhatsApp.', true);
+      }
     });
 
     const hariIni = new Date();

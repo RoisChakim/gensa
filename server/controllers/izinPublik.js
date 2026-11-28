@@ -51,7 +51,7 @@ async function muatIzinPublik(req, res, url) {
 
 async function kirimIzin(req, res, url) {
   // R2: batasi percobaan dari satu IP sebelum membaca token/kode.
-  checkIzinRateLimit(req);
+  await checkIzinRateLimit(req);
   res.setHeader('Cache-Control', 'no-store');
 
   const token = url.searchParams.get('t');
@@ -205,7 +205,7 @@ async function kirimIzin(req, res, url) {
 
 async function verifikasiKodeIzin(req, res, url) {
   // R2: gunakan batas percobaan yang sama dengan pengiriman izin.
-  checkIzinRateLimit(req);
+  await checkIzinRateLimit(req);
   res.setHeader('Cache-Control', 'no-store');
 
   const token = url.searchParams.get('t');

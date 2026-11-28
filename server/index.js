@@ -10,7 +10,7 @@ const server = http.createServer((req, res) => {
 });
 
 // Jalan sebagai proses HTTP hanya bila berkas ini dijalankan langsung
-// (node server/index.js). Bila di-require (mis. dari serverless function
+// (node index.js). Bila di-require (mis. dari serverless function
 // Vercel), jangan listen — pemanggil yang meneruskan (req, res).
 if (require.main === module) {
   server.listen(PORT, '127.0.0.1', () => {

@@ -43,7 +43,7 @@ const PORT = Number(process.env.PORT || 3101);
 const BASE = `http://127.0.0.1:${PORT}`;
 const ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'admin@gensa.local';
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '';
-const UPLOADS_DIR = path.resolve(__dirname, 'uploads');
+const UPLOADS_DIR = path.resolve(__dirname, '..', 'uploads');
 const MAX_FOTO_BYTES = 2 * 1024 * 1024;
 const suffix = crypto.randomBytes(8).toString('hex');
 

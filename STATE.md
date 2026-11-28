@@ -4,6 +4,76 @@
 > sesi. Tujuannya: lanjut kerja tanpa baca ulang semua file (hemat token)
 > dan progres tidak hilang walau kena limit.
 
+## Status terbaru (2026-11-28 — pembaruan pasca-Sesi 14)
+
+Ringkasan hal baru yang **belum tercatat** di riwayat Sesi 1–14 di bawah, serta pemetaan singkat **mana yang sudah** dan **mana yang belum**:
+
+### Selesai 2026-11-28 (Sesi 15): CRUD Wilayah penuh, Rate Limit PostgreSQL, & Fix SW Redirect
+- **Fix browser ERR_FAILED / halaman gagal terbuka (server/public/sw.js):** '/' dihapus dari CORE (CACHE_NAME = 'gensa-v9'), handler fetch tidak meng-intercept '/' maupun /api/, navigasi HTML memakai network-first dengan fallback cache, dan respons redirected tidak pernah disimpan/dikembalikan dari cache. server/index.js dikembalikan ke binding lokal aman 127.0.0.1:3101.
+- **CRUD Wilayah lengkap oleh Admin (controllers/wilayah.js, routes/index.js, public/akun.html):**
+  - GET /api/wilayah kini mengembalikan daerah, desa, dan kelompok sesuai lingkup peran.
+  - Endpoint Admin-only: PATCH /api/daerah/:id, POST/PATCH/DELETE /api/desa, POST/PATCH/DELETE /api/kelompok (non-admin 403, duplikat 409, hapus wilayah terpakai 409 dalam transaksi DB).
+  - Halaman akun.html kini memiliki form lengkap Kelola Wilayah (Ubah Nama Daerah, Tambah/Ubah/Hapus Desa, Tambah/Ubah/Hapus Kelompok dengan konfirmasi, sinkronisasi otomatis dropdown + daftar akun).
+- **Rate limit persisten di PostgreSQL (migrations/014_rate_limits.sql, middleware/auth.js):** Pembatasan login (5/15m per email), izin publik (10/m per IP), dan reset password (5/jam per email, 10/jam per IP) dipindah dari Map memori ke tabel PostgreSQL rate_limits dengan UPSERT atomik agar persisten antar restart dan siap multi-instans/serverless.
+- **Penyempurnaan UI:** generus.html modal Riwayat Kehadiran menambah label Sakit + ringkasan Hadir/Izin/Sakit/Alfa/%; jadwal.html menghapus teks rusak (suai wilayah Anda.</p>) dan menambah info pengingat + tombol Salin pesan; laporan.html menambah tombol Salin pesan di samping Bagikan ke WhatsApp.
+- **Tes & dokumentasi:** Ditambahkan server/testing/smoke-test-s15.js + tes unit sw.js di runtime.test.js; smoke-test-s14a.js diperbarui (Daerah 403 pada POST /api/kelompok & POST /api/desa); docs/database.md, README.md, dan docs/DEPLOY-VERCEL.md disinkronkan.
+
+### Satu perubahan selesai (2026-11-28): Admin tambah kelompok
+- Halaman Akun memiliki form Tambah Kelompok: pilih desa yang tersedia dan isi nama (maksimal 100 karakter). Setelah berhasil, kelompok langsung tersedia di pilihan form buat akun. Memakai komponen dan palet yang ada, label form, pesan status, dan textContent untuk nama wilayah.
+- POST /api/kelompok hanya untuk Admin, di belakang autentikasi/ganti password dan pemeriksaan Origin yang sudah ada. Validasi nama, ID desa, dan field asing; query berparameter; duplikat nama persis dalam desa yang sama 409, desa tidak ditemukan 400. Batas unik database juga melindungi permintaan bersamaan. Cache PWA menjadi gensa-v7.
+- Validasi: npm.cmd test 7/7 dan smoke-test-s13a.js 11/11 lulus di database sementara; mencakup akses tanpa login/non-Admin, input tidak valid, duplikat, hasil di daftar wilayah, dan isolasi kelompok. git diff --check lulus. Belum diuji visual langsung di browser/HP.
+- Sisa CRUD wilayah: ubah/hapus kelompok serta tambah/ubah/hapus desa/daerah. Pilihan langkah kecil berikut: Admin ubah nama kelompok. Pekerjaan lain belum dilanjutkan.
+
+### Satu perubahan selesai (2026-11-28): riwayat kehadiran per generus
+- Daftar Generus: tombol Riwayat kehadiran pada generus approved, memakai modal riwayat yang ada. Menampilkan tanggal, tingkat pertemuan, dan status absensi tersimpan, terbaru lebih dulu; ada pesan kosong/error. Belum tercatat tidak otomatis dianggap alfa.
+- API GET /api/generus/:id/riwayat-kehadiran: autentikasi, validasi ID, pembatasan peran/wilayah melalui generusScopeWhere, query berparameter, respons no-store; generus di luar lingkup mengembalikan 404.
+- Modal mendukung fokus tombol Tutup, Tab/Escape, pemulihan fokus, dan mengabaikan respons lama setelah modal ditutup/dibuka ulang. Cache PWA menjadi gensa-v6.
+- Validasi: npm.cmd test 7/7 lulus; smoke-test-s13a.js 10/10 lulus menggunakan database sementara, termasuk data kosong, catatan hadir, Admin/pemilik kelompok, penolakan kelompok lain/tanpa login/ID terlalu besar, dan regresi riwayat kelas. git diff --check lulus. Belum diuji visual di HP/browser.
+- Langkah berikut yang bisa dipilih: CRUD wilayah (mulai satu bagian kecil). Otomatisasi WA/pengingat dan kebutuhan produksi masih belum selesai; tunggu instruksi berikut.
+
+### Satu perubahan selesai (2026-11-28): bagikan laporan ke WhatsApp
+- Halaman laporan: tombol Bagikan ke WhatsApp sesudah laporan berhasil tampil, berisi periode, wilayah, dan rekap kelompok (generus, pertemuan, rata-rata hadir). Rincian nama generus tidak ikut dibagikan. Pengguna memilih penerima dan mengirim sendiri.
+- Elemen pesan status yang hilang dipulihkan agar pemuatan laporan berjalan. Hasil lama disembunyikan saat filter diubah. URL di-encode dan memakai noopener noreferrer; cache PWA menjadi gensa-v5.
+- Validasi: npm.cmd test 7/7 lulus (termasuk pesan laporan, karakter khusus, data kosong, dan tidak menyertakan nama generus); git diff --check lulus. Belum diuji visual di HP/browser atau pengiriman WhatsApp nyata.
+- Langkah berikut yang bisa dipilih: riwayat kehadiran per generus. CRUD wilayah, otomatisasi WA/pengingat, dan kebutuhan produksi masih belum dikerjakan; tunggu instruksi berikut.
+
+### Satu perubahan selesai (2026-11-28): bagikan jadwal ke WhatsApp
+- Halaman jadwal: tombol Bagikan ke WhatsApp untuk jadwal hari ini/masa depan yang belum selesai. Pesan berisi tanggal, tingkat, dan jenjang. Pengguna memilih penerima dan mengirim sendiri di WhatsApp.
+- Memakai data dari API dengan lingkup akses yang sudah ada, tanpa data generus/token izin; URL di-encode dan tab baru memakai noopener noreferrer. Cache PWA dinaikkan ke gensa-v4.
+- Validasi: npm.cmd test 6/6 lulus, termasuk render tautan, karakter khusus, dan pengecualian jadwal lampau/selesai. git diff --check lulus. Belum diuji visual di browser/HP atau pengiriman di WhatsApp.
+- Pekerjaan lain belum dikerjakan. Langkah kecil berikut yang bisa dipilih: tombol WhatsApp laporan; menunggu instruksi sesi berikut.
+
+### Penambahan baru (2026-11-25 s/d 2026-11-28)
+- **Database lokal Windows (PostgreSQL 18.6):** `server/.env` diarahkan ke PostgreSQL lokal (`127.0.0.1:5432`, database `gensa`), seluruh 13 migrasi (`001`–`013`, 15 tabel) dan `seed.js` sudah dijalankan. `server/db.js` menambahkan parser SQL `DATE` (`OID 1082`) agar tetap `YYYY-MM-DD` tanpa pergeseran zona waktu. Helper `server/scripts/setup-local.js` tersedia bagi lingkungan baru tanpa PostgreSQL (di mesin ini `.local/` sudah dihentikan & dihapus karena memakai service PostgreSQL utama port `5432`). Kredensial tidak dicatat di sini.
+- **Ikon PWA & manifest:** `server/public/icon-192.png` dan `icon-512.png` sudah dibuat (generator di `server/scripts/icons.js`), masuk `CORE` di `server/public/sw.js` (`CACHE_NAME = 'gensa-v3'`), dan `server/public/arsip.html` dilengkapi tag `<link rel="manifest">`, `<link rel="icon">`, serta `<meta name="theme-color">`.
+- **Konsolidasi tes (`server/testing/`) & script resmi:** Seluruh 23 file tes (2 unit/runtime test `runtime.test.js` & `date.test.js` + 21 `smoke-test*.js`) digabung ke satu folder `server/testing/`. `package.json` kini memiliki `npm test` (`node --test testing/*.test.js` — 5/5 lulus) dan `npm run test:smoke` (`server/scripts/smoke-runner.js`, memakai DB sementara acak di port `3102` agar data utama aman). Path `UPLOADS_DIR` di `testing/smoke-test-s14e.js` sudah disesuaikan ke `../uploads`.
+- **Audit dependensi (0 vulnerabilities):** Dependensi `server/package.json` diperbarui (`nodemailer ^10.6.1`, `pg ^8.23.1`, `docx ^9.16.0`, `bcryptjs ^3.0.3`, override `exceljs -> uuid ^11.1.1`, `devDependencies: pngjs ^5.0.0`). `npm audit` bersih (`0 vulnerabilities`).
+- **Sinkronisasi dokumentasi:** `README.md`, `docs/DEPLOY-VERCEL.md`, `.env.example`, dan `.gitignore` diperbarui agar mencerminkan arsitektur MVC, ekspor Excel `.xlsx`, folder `server/testing/`, ikon PWA, SMTP, dan catatan batasan produksi.
+
+### Ringkasan: Sudah Selesai vs Belum Ada / Menunggu
+
+**Yang sudah selesai & sesuai `.md` (termasuk Sesi 1–14 di bawah):**
+- Arsitektur backend MVC (`server/index.js`, `config.js`, `routes/`, `controllers/`, `models/`, `middleware/`) + 13 migrasi PostgreSQL (15 tabel) + 14 halaman UI statis dengan 1 stylesheet bersama (`app.css`, palet krem/coklat/sage) + PWA (`manifest.json`, `sw.js`, `icon-192.png`, `icon-512.png`).
+- 4 peran & lingkup server-side (Admin, Daerah terkunci baca + pertemuan daerah, Desa, Kelompok), akun & login email/password + alur Google OAuth + reset password HMAC/SMTP, pengajuan/persetujuan/hapus transaksional generus, jenis kelamin, kelas & riwayat pindah kelas, notifikasi, upload foto (JPEG/PNG ≤ 2 MB), kartu QR + kode manual, jadwal + setting pengingat `H-X jam`, scan kamera/manual + offline sync + koreksi 1x/24 jam, link izin publik per pertemuan & per kelompok (verifikasi kode dulu + rate limit), materi/penilaian + tombol kirim WA hasil materi (`wa.me`), laporan pratinjau + `.docx` + `.xlsx`, ekspor nilai `.xlsx`, dan Arsip bulanan (> 1 bulan, tanpa hapus otomatis).
+- Keamanan inti (query berparameter, bcrypt 12, session DB `HttpOnly` + `SameSite`, cek `Origin`/CSRF, rate limit login/izin/reset, `npm audit` 0 vulnerabilities) dan tes otomatis (`npm test` & `npm run test:smoke`).
+
+**Yang belum ada di kode (fitur & kesiapan produksi):**
+1. **WhatsApp otomatis & pengingat otomatis:** pengiriman otomatis ke grup WA (butuh WhatsApp Business API resmi Meta) dan scheduler pengirim pengingat `pengingat_jam` belum ada. Tombol `wa.me` tersedia di `materi.html`, `jadwal.html`, dan `laporan.html` (pengiriman manual oleh pengguna).
+2. **CRUD Wilayah (Daerah / Desa / Kelompok) — selesai 2026-11-28 (Sesi 15):** GET /api/wilayah + Admin CRUD penuh untuk Daerah (ubah), Desa (tambah/ubah/hapus), dan Kelompok (tambah/ubah/hapus) tersedia di halaman Akun.
+3. **Riwayat kehadiran per generus — selesai 2026-11-28:** tersedia dari tombol per baris di Daftar Generus lengkap dengan ringkasan Hadir/Izin/Sakit/Alfa/%.
+4. **Rate limit persisten (selesai) & storage foto serverless (menunggu):** rate limit kini persisten di tabel PostgreSQL rate_limits (migrasi 014); upload foto lokal (server/uploads/) masih memerlukan object storage (S3/R2/Vercel Blob) jika dideploy ke Vercel serverless.
+
+**Yang masih menunggu konfigurasi / aksi pemilik:**
+1. **SMTP email nyata:** isi `SMTP_HOST`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, dan `APP_URL` di `server/.env` (tanpa ini reset password tetap fallback ke log server).
+2. **Google OAuth:** isi `GOOGLE_CLIENT_ID` dan `GOOGLE_CLIENT_SECRET` di `server/.env` jika login Google ingin diaktifkan.
+3. **Deploy produksi:** buat akun database Neon + project Vercel dan set environment variables produksi.
+4. **Data asli, uji lapangan, & Git:** ganti data wilayah/kelas contoh dengan data asli, uji kamera scan QR + sync offline di HP nyata (HTTPS), lalu commit & push perubahan lokal ke GitHub.
+
+**Dokumen `.md` lama yang bersifat arsip (tertinggal dari kode saat ini):**
+- `docs/SPESIFIKASI.md`, `docs/DESAIN.md` (palet gelap referensi SIM Generus), dan `docs/CATATAN-BUILD.md` adalah catatan awal era demo v1 (`localStorage` / rencana `PHP+MariaDB`).
+
+---
+
 ## Status sekarang (2026-11-21 ~20:10 WIB)
 
 - **13H (MVC) — SELESAI 2026-11-21 ~20:10 WIB.** `server/index.js`

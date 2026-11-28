@@ -302,6 +302,45 @@ async function main() {
     assert.equal(hapusLagi.response.status, 404);
   });
 
+  await check('Tambah kelompok: Admin, validasi, duplikat, dan daftar wilayah', async () => {
+    const body = { desa_id: desaId, nama: 'Kelompok <uji> & ' + suffix };
+    assert.equal((await request('POST', '/api/kelompok', body)).response.status, 401);
+    assert.equal((await request('POST', '/api/kelompok', body, kelompokCookie)).response.status, 403);
+    for (const invalid of [
+      { ...body, nama: ' ' }, { ...body, nama: 'a'.repeat(101) },
+      { ...body, desa_id: 0 }, { ...body, desa_id: 999999999 },
+      { ...body, tambahan: true },
+    ]) assert.equal((await request('POST', '/api/kelompok', invalid, adminCookie)).response.status, 400);
+    const created = await request('POST', '/api/kelompok', body, adminCookie);
+    assert.equal(created.response.status, 201);
+    assert.equal(created.data.kelompok.nama, body.nama);
+    assert.equal((await request('POST', '/api/kelompok', body, adminCookie)).response.status, 409);
+    const wilayah = await request('GET', '/api/wilayah', undefined, adminCookie);
+    assert.ok(wilayah.data.kelompok.some(row => row.id === created.data.kelompok.id));
+    const restricted = await request('GET', '/api/wilayah', undefined, kelompokCookie);
+    assert.ok(!restricted.data.kelompok.some(row => row.id === created.data.kelompok.id));
+  });
+
+  await check('Ubah nama kelompok: akses, validasi, duplikat, identitas tetap', async () => {
+    const created = await request('POST', '/api/kelompok', { desa_id: desaId, nama: 'Ubah ' + suffix }, adminCookie);
+    const id = created.data.kelompok.id;
+    const url = `/api/kelompok/${id}`;
+    assert.equal((await request('PATCH', url, { nama: 'Baru' })).response.status, 401);
+    assert.equal((await request('PATCH', url, { nama: 'Baru' }, kelompokCookie)).response.status, 403);
+    for (const body of [{}, { nama: ' ' }, { nama: 'a'.repeat(101) }, { nama: 123 }, { nama: 'Baru', desa_id: desaId }]) {
+      assert.equal((await request('PATCH', url, body, adminCookie)).response.status, 400);
+    }
+    assert.equal((await request('PATCH', '/api/kelompok/999999999', { nama: 'Baru' }, adminCookie)).response.status, 404);
+    assert.equal((await request('PATCH', url, { nama: 'Kelompok <uji> & ' + suffix }, adminCookie)).response.status, 409);
+    const nama = "Nama <baru> & ' " + suffix;
+    const updated = await request('PATCH', url, { nama }, adminCookie);
+    assert.equal(updated.response.status, 200);
+    assert.deepEqual(updated.data.kelompok, { id, desa_id: desaId, nama });
+    assert.equal((await request('PATCH', url, { nama }, adminCookie)).response.status, 200);
+    const list = await request('GET', '/api/wilayah', undefined, adminCookie);
+    assert.equal(list.data.kelompok.find(row => row.id === id).nama, nama);
+  });
+
   await check('M7: pengajuan generus dgn kelas_id + validasi jenjang', async () => {
     const dibuat = await buatGenerus('KelasA', 'sd', kelompokCookie, { kelas_id: kelasSdA });
     assert.equal(dibuat.kelas_id, kelasSdA);
@@ -335,6 +374,31 @@ async function main() {
     const bebas = await buatGenerus('Bebas', 'sd', kelompokCookie, {});
     assert.equal(bebas.kelas_sekolah, 'Kelas 4');
     assert.equal(bebas.kelas_id, null);
+  });
+
+  await check('Riwayat kehadiran: kosong, data, isolasi kelompok, dan autentikasi', async () => {
+    const url = `/api/generus/${generusA.id}/riwayat-kehadiran`;
+    assert.equal((await request('GET', url)).response.status, 401);
+    assert.equal((await request('GET', url, undefined, kelompokLainCookie)).response.status, 404);
+    const kosong = await request('GET', url, undefined, kelompokCookie);
+    assert.equal(kosong.response.status, 200);
+    assert.deepEqual(kosong.data.riwayat, []);
+    const p = await queryDb(`INSERT INTO pertemuan
+      (tingkat, kelompok_id, jenjang_target, tanggal, dibuat_oleh)
+      SELECT 'kelompok', $1, ARRAY['caberawit']::jenjang_generus[], '2026-11-28', id
+      FROM users WHERE email = $2 RETURNING id`, [kelompokId, ADMIN_EMAIL]);
+    await queryDb(`INSERT INTO absensi (pertemuan_id, generus_id, status, dicatat_oleh)
+      SELECT $1, $2, 'hadir', id FROM users WHERE email = $3`, [p.rows[0].id, generusA.id, ADMIN_EMAIL]);
+    for (const cookie of [kelompokCookie, adminCookie]) {
+      const result = await request('GET', url, undefined, cookie);
+      assert.equal(result.response.status, 200);
+      assert.equal(result.response.headers.get('cache-control'), 'no-store');
+      assert.equal(result.data.riwayat.length, 1);
+      assert.equal(result.data.riwayat[0].status, 'hadir');
+      assert.equal(result.data.riwayat[0].tanggal, '2026-11-28');
+    }
+    assert.equal((await request('GET', url, undefined, kelompokLainCookie)).response.status, 404);
+    assert.equal((await request('GET', '/api/generus/999999999999999999999/riwayat-kehadiran', undefined, adminCookie)).response.status, 400);
   });
 
   await check('M8: PATCH generus ubah kelas + riwayat tercatat', async () => {

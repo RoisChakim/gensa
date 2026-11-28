@@ -5,24 +5,33 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Cetak QR Generus — GENSA</title>
   <link rel="manifest" href="/manifest.json"><meta name="theme-color" content="#8A5A33">
-    <link rel="stylesheet" href="/app.css">
+  <link rel="icon" href="/icon-192.png">
+  <link rel="stylesheet" href="/app.css">
+  <script src="/nav-shell.js"></script>
   <style>
-    .intro{margin:0 0 20px}
-    #kartu{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}
+    .qr-toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+    .qr-toolbar input{flex:2 1 220px;min-width:0}
+    .qr-toolbar select{flex:1 1 160px;min-width:0}
+    .qr-table{min-width:680px}
+    .qr-table td{overflow-wrap:anywhere}
+    .qr-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:6px 10px;border:1px solid var(--line2);border-radius:8px;background:var(--input);color:var(--lime);font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap}
+    .qr-btn:hover{border-color:var(--lime);background:rgba(95,122,87,.08)}
+    .qr-btn svg{width:18px;height:18px;display:block;flex-shrink:0}
+    .kode-cell{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-weight:700;letter-spacing:.08em;color:var(--lime);white-space:nowrap}
     .kartu{display:flex;flex-direction:column;align-items:center;gap:10px;padding:20px;border:1px solid #b7c5b1;border-radius:12px;background:#fffdf9;text-align:center;overflow-wrap:anywhere;margin-bottom:0;box-shadow:none}
-    .kartu img{width:180px;height:180px;max-width:100%}
-    .kartu h2{margin:0;font-size:1.4rem}
+    .kartu img.qr-svg{width:180px;height:180px;max-width:100%}
+    .kartu h2{margin:0;font-size:1.35rem}
     .kartu p{margin:0}
-    .kode{color:#5F7A57;font-family:monospace;font-size:1.6rem;font-weight:700;letter-spacing:.12em}
-    .kartu button{margin-top:6px}
+    .kode{color:#5F7A57;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:1.5rem;font-weight:700;letter-spacing:.12em}
     .kartu .foto{width:120px;height:150px;object-fit:cover;border-radius:8px;border:1px solid #b7c5b1;background:#F6F1E9}
-    .kartu .tanpa-foto{width:120px;height:150px;display:flex;align-items:center;justify-content:center;border-radius:8px;border:1px dashed #b7c5b1;background:#F6F1E9;color:#5F7A57}
-    .kartu .wilayah{color:#5F7A57}
+    .kartu .tanpa-foto{width:120px;height:150px;display:flex;align-items:center;justify-content:center;border-radius:8px;border:1px dashed #b7c5b1;background:#F6F1E9;color:#5F7A57;font-size:13px}
+    .kartu .wilayah{color:#5F7A57;font-size:13.5px}
+    #kartu-cetak{display:none}
+    .qr-modal-box{max-width:380px}
     @media print{
-      h1,.intro,#pesan,button{display:none !important}
-      #kartu{display:block}
-      .kartu{width:100%;min-height:95mm;margin:0 0 8mm;border:1px solid #777;break-inside:avoid;page-break-inside:avoid}
-      body.cetak-satu .kartu:not(.dipilih){display:none}
+      .app-layout,.modal-back{display:none !important}
+      #kartu-cetak{display:block !important}
+      #kartu-cetak .kartu{width:100%;min-height:95mm;margin:0 0 8mm;border:1px solid #777;break-inside:avoid;page-break-inside:avoid}
     }
   </style>
 </head>
@@ -50,59 +59,139 @@
         <button id="logoutBtn" type="button">Keluar</button>
       </div>
     </aside>
-  <main class="main">
-    <div class="topbar">
-      <div>
-        <div class="title-row">
-          <button class="menu-btn" id="menuBtn" type="button" aria-label="Buka menu" aria-controls="sidebar" aria-expanded="false">☰</button>
-          <h2 id="pageTitle">Cetak QR Generus</h2>
-        </div>
-        <div class="sub" id="pageSub">Cetak semua kartu atau pilih kartu yang ingin dicetak.</div>
-      </div>
-      <span class="scope-badge" id="scopeBadge"></span>
-    </div>
 
-    
-    
-    <button id="cetak-semua" type="button" disabled>Cetak semua</button>
-    <p id="pesan" role="status" aria-live="polite">Memuat data generus…</p>
-    <div id="kartu"></div>
+    <main class="main">
+      <div class="topbar">
+        <div>
+          <div class="title-row">
+            <button class="menu-btn" id="menuBtn" type="button" aria-label="Buka menu" aria-controls="sidebar" aria-expanded="false">☰</button>
+            <h2 id="pageTitle">Cetak QR Generus</h2>
+          </div>
+          <div class="sub" id="pageSub">Cari nama generus lalu klik ikon QR pada barisnya untuk melihat atau mencetak kartu QR.</div>
+        </div>
+        <span class="scope-badge" id="scopeBadge"></span>
+      </div>
+
+      <section class="card">
+        <div class="qr-toolbar">
+          <input id="cariNama" type="search" placeholder="Cari nama atau kode manual…" aria-label="Cari nama atau kode manual">
+          <select id="filterJenjang" aria-label="Filter jenjang">
+            <option value="">Semua jenjang</option>
+            <option value="caberawit">Caberawit</option>
+            <option value="pra_remaja">Pra Remaja</option>
+            <option value="remaja">Remaja</option>
+            <option value="usia_nikah">Usia Nikah</option>
+          </select>
+          <select id="filterDesa" aria-label="Filter desa" hidden>
+            <option value="">Semua desa</option>
+          </select>
+          <select id="filterKelompok" aria-label="Filter kelompok" hidden>
+            <option value="">Semua kelompok</option>
+          </select>
+          <button class="btn" id="cetak-semua" type="button" disabled>Cetak semua</button>
+        </div>
+
+        <p id="pesan" role="status" aria-live="polite">Memuat data generus…</p>
+
+        <div class="table-wrap" id="qrTableWrap" role="region" aria-label="Daftar QR generus" tabindex="0" hidden>
+          <table class="qr-table" id="qrTable">
+            <thead>
+              <tr>
+                <th scope="col">Nama</th>
+                <th scope="col">Jenjang</th>
+                <th scope="col">Kelas</th>
+                <th scope="col">Kelompok / Desa</th>
+                <th scope="col">Kode</th>
+                <th scope="col">QR</th>
+              </tr>
+            </thead>
+            <tbody id="qrRows"></tbody>
+          </table>
+        </div>
+      </section>
     </main>
-</div>
+  </div>
+
+  <div class="modal-back" id="qrModal" hidden>
+    <div class="modal qr-modal-box" role="dialog" aria-modal="true" aria-labelledby="qrModalTitle" tabindex="-1">
+      <h3 id="qrModalTitle" tabindex="-1">Kartu QR Generus</h3>
+      <div id="qrModalBody"></div>
+      <div class="actions">
+        <button class="btn btn-lime" id="cetakSatuBtn" type="button">Cetak kartu ini</button>
+        <button class="btn btn-ghost" id="tutupQrBtn" type="button">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="kartu-cetak" aria-hidden="true"></div>
 
   <script>
     'use strict';
 
     const pesan = document.getElementById('pesan');
-    const daftar = document.getElementById('kartu');
+    const qrTableWrap = document.getElementById('qrTableWrap');
+    const qrRows = document.getElementById('qrRows');
+    const cariNama = document.getElementById('cariNama');
+    const filterJenjang = document.getElementById('filterJenjang');
+    const filterDesa = document.getElementById('filterDesa');
+    const filterKelompok = document.getElementById('filterKelompok');
     const cetakSemua = document.getElementById('cetak-semua');
+    const qrModal = document.getElementById('qrModal');
+    const qrModalTitle = document.getElementById('qrModalTitle');
+    const qrModalBody = document.getElementById('qrModalBody');
+    const cetakSatuBtn = document.getElementById('cetakSatuBtn');
+    const tutupQrBtn = document.getElementById('tutupQrBtn');
+    const kartuCetak = document.getElementById('kartu-cetak');
 
-    function bersihkanPilihan() {
-      document.body.classList.remove('cetak-satu');
-      for (const kartu of daftar.querySelectorAll('.dipilih')) {
-        kartu.classList.remove('dipilih');
+    const LABEL_JENJANG = {
+      caberawit: 'Caberawit',
+      pra_remaja: 'Pra Remaja',
+      remaja: 'Remaja',
+      usia_nikah: 'Usia Nikah',
+    };
+
+    const TAG_JENJANG = {
+      caberawit: 'tag-caberawit',
+      pra_remaja: 'tag-pra',
+      remaja: 'tag-remaja',
+      usia_nikah: 'tag-nikah',
+    };
+
+    let semuaGenerus = [];
+    let tampilGenerus = [];
+    let aktifGenerus = null;
+    let fokusSebelumnya = null;
+
+    function buatIkonQr() {
+      const svgNS = 'http://www.w3.org/2000/svg';
+      const svg = document.createElementNS(svgNS, 'svg');
+      svg.setAttribute('viewBox', '0 0 24 24');
+      svg.setAttribute('fill', 'none');
+      svg.setAttribute('stroke', 'currentColor');
+      svg.setAttribute('stroke-width', '2');
+      svg.setAttribute('stroke-linecap', 'round');
+      svg.setAttribute('stroke-linejoin', 'round');
+      svg.setAttribute('aria-hidden', 'true');
+      const paths = [
+        'M3 3h7v7H3z',
+        'M14 3h7v7h-7z',
+        'M3 14h7v7H3z',
+        'M14 14h3v3h-3z',
+        'M20 14h1v3h-1z',
+        'M14 20h3v1h-3z',
+        'M19 19h2v2h-2z',
+      ];
+      for (const d of paths) {
+        const p = document.createElementNS(svgNS, 'path');
+        p.setAttribute('d', d);
+        svg.append(p);
       }
+      return svg;
     }
-
-    window.addEventListener('afterprint', bersihkanPilihan);
-
-    cetakSemua.addEventListener('click', () => {
-      bersihkanPilihan();
-      window.print();
-    });
 
     function buatKartu(generus) {
       const kartu = document.createElement('article');
       kartu.className = 'kartu';
-
-      const gambar = document.createElement('img');
-      gambar.src = `/api/generus/${encodeURIComponent(generus.id)}/qr.svg`;
-      gambar.alt = `QR ${generus.nama}`;
-      gambar.width = 180;
-      gambar.height = 180;
-
-      const nama = document.createElement('h2');
-      nama.textContent = generus.nama;
 
       let foto;
       if (generus.foto_url) {
@@ -116,37 +205,237 @@
         foto.textContent = 'Tanpa foto';
       }
 
-      const kelas = document.createElement('p');
-      kelas.textContent = `${generus.kelas_sekolah} · ${generus.jenjang}`;
+      const nama = document.createElement('h2');
+      nama.textContent = generus.nama;
 
       const kelompok = document.createElement('p');
       kelompok.className = 'wilayah';
-      kelompok.textContent = `${generus.kelompok_nama} · ${generus.desa_nama}`;
+      kelompok.textContent = `${generus.kelompok_nama || '—'} · ${generus.desa_nama || '—'}`;
 
       const daerah = document.createElement('p');
       daerah.className = 'wilayah';
-      daerah.textContent = generus.daerah_nama;
+      daerah.textContent = generus.daerah_nama || '';
+
+      const kelas = document.createElement('p');
+      const labelJenjang = LABEL_JENJANG[generus.jenjang] || generus.jenjang || '—';
+      kelas.textContent = `${generus.kelas_sekolah || '—'} · ${labelJenjang}`;
+
+      const gambar = document.createElement('img');
+      gambar.className = 'qr-svg';
+      gambar.src = `/api/generus/${encodeURIComponent(generus.id)}/qr.svg`;
+      gambar.alt = `QR ${generus.nama}`;
+      gambar.width = 180;
+      gambar.height = 180;
 
       const labelKode = document.createElement('p');
       labelKode.textContent = 'Kode manual';
 
       const kode = document.createElement('p');
       kode.className = 'kode';
-      kode.textContent = generus.kode_manual;
+      kode.textContent = generus.kode_manual || '—';
 
-      const tombol = document.createElement('button');
-      tombol.type = 'button';
-      tombol.textContent = 'Cetak kartu ini';
-      tombol.addEventListener('click', () => {
-        bersihkanPilihan();
-        kartu.classList.add('dipilih');
-        document.body.classList.add('cetak-satu');
-        window.print();
-      });
-
-      kartu.append(foto, nama, kelompok, daerah, kelas, gambar, labelKode, kode, tombol);
+      kartu.append(foto, nama, kelompok, daerah, kelas, gambar, labelKode, kode);
       return kartu;
     }
+
+    function bukaModalQr(generus) {
+      aktifGenerus = generus;
+      fokusSebelumnya = document.activeElement;
+      qrModalTitle.textContent = `Kartu QR — ${generus.nama}`;
+      qrModalBody.replaceChildren(buatKartu(generus));
+      qrModal.hidden = false;
+      qrModal.classList.add('open');
+      qrModalTitle.focus();
+    }
+
+    function tutupModalQr() {
+      qrModal.classList.remove('open');
+      qrModal.hidden = true;
+      aktifGenerus = null;
+      if (fokusSebelumnya && typeof fokusSebelumnya.focus === 'function') {
+        fokusSebelumnya.focus();
+      }
+      fokusSebelumnya = null;
+    }
+
+    function cetakDaftar(daftar) {
+      if (!daftar.length) return;
+      kartuCetak.replaceChildren(...daftar.map((item) => buatKartu(item)));
+      window.print();
+    }
+
+    window.addEventListener('afterprint', () => {
+      kartuCetak.replaceChildren();
+    });
+
+    cetakSemua.addEventListener('click', () => {
+      cetakDaftar(tampilGenerus);
+    });
+
+    cetakSatuBtn.addEventListener('click', () => {
+      if (aktifGenerus) cetakDaftar([aktifGenerus]);
+    });
+
+    tutupQrBtn.addEventListener('click', tutupModalQr);
+    qrModal.addEventListener('click', (event) => {
+      if (event.target === qrModal) tutupModalQr();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && !qrModal.hidden) tutupModalQr();
+    });
+
+    function isiFilterWilayah() {
+      const desaSet = new Map();
+      const kelompokList = [];
+      const seenKelompok = new Set();
+
+      for (const item of semuaGenerus) {
+        if (item.desa_nama && !desaSet.has(item.desa_nama)) {
+          desaSet.set(item.desa_nama, item.desa_nama);
+        }
+        const keyKel = `${item.desa_nama || ''}||${item.kelompok_nama || ''}`;
+        if (item.kelompok_nama && !seenKelompok.has(keyKel)) {
+          seenKelompok.add(keyKel);
+          kelompokList.push({ desa: item.desa_nama || '', nama: item.kelompok_nama });
+        }
+      }
+
+      filterDesa.replaceChildren();
+      const optSemuaDesa = document.createElement('option');
+      optSemuaDesa.value = '';
+      optSemuaDesa.textContent = 'Semua desa';
+      filterDesa.append(optSemuaDesa);
+
+      const sortedDesa = Array.from(desaSet.keys()).sort((a, b) => a.localeCompare(b, 'id'));
+      for (const nama of sortedDesa) {
+        const opt = document.createElement('option');
+        opt.value = nama;
+        opt.textContent = nama;
+        filterDesa.append(opt);
+      }
+      filterDesa.hidden = sortedDesa.length <= 1;
+
+      filterKelompok.dataset.items = JSON.stringify(
+        kelompokList.sort((a, b) => a.nama.localeCompare(b.nama, 'id'))
+      );
+      segarkanFilterKelompok();
+    }
+
+    function segarkanFilterKelompok() {
+      const desaTerpilih = filterDesa.value;
+      const lama = filterKelompok.value;
+      let items = [];
+      try { items = JSON.parse(filterKelompok.dataset.items || '[]'); } catch {}
+      const cocok = desaTerpilih ? items.filter((k) => k.desa === desaTerpilih) : items;
+
+      filterKelompok.replaceChildren();
+      const optSemua = document.createElement('option');
+      optSemua.value = '';
+      optSemua.textContent = 'Semua kelompok';
+      filterKelompok.append(optSemua);
+
+      const seen = new Set();
+      for (const item of cocok) {
+        if (seen.has(item.nama)) continue;
+        seen.add(item.nama);
+        const opt = document.createElement('option');
+        opt.value = item.nama;
+        opt.textContent = item.nama;
+        filterKelompok.append(opt);
+      }
+
+      if (seen.has(lama)) filterKelompok.value = lama;
+      filterKelompok.hidden = seen.size <= 1;
+    }
+
+    function renderTabel() {
+      const q = cariNama.value.trim().toLowerCase();
+      const jenjang = filterJenjang.value;
+      const desa = filterDesa.value;
+      const kelompok = filterKelompok.value;
+
+      tampilGenerus = semuaGenerus.filter((item) => {
+        if (jenjang && item.jenjang !== jenjang) return false;
+        if (desa && item.desa_nama !== desa) return false;
+        if (kelompok && item.kelompok_nama !== kelompok) return false;
+        if (q) {
+          const nama = (item.nama || '').toLowerCase();
+          const kode = (item.kode_manual || '').toLowerCase();
+          const kel = (item.kelompok_nama || '').toLowerCase();
+          if (!nama.includes(q) && !kode.includes(q) && !kel.includes(q)) return false;
+        }
+        return true;
+      });
+
+      if (semuaGenerus.length === 0) {
+        qrTableWrap.hidden = true;
+        cetakSemua.disabled = true;
+        pesan.textContent = 'Belum ada generus yang disetujui.';
+        return;
+      }
+
+      if (tampilGenerus.length === 0) {
+        qrTableWrap.hidden = true;
+        cetakSemua.disabled = true;
+        pesan.textContent = 'Tidak ada generus yang cocok dengan pencarian/filter.';
+        return;
+      }
+
+      const fragment = document.createDocumentFragment();
+      for (const generus of tampilGenerus) {
+        const tr = document.createElement('tr');
+
+        const tdNama = document.createElement('td');
+        const strong = document.createElement('strong');
+        strong.textContent = generus.nama || '—';
+        tdNama.append(strong);
+
+        const tdJenjang = document.createElement('td');
+        const tag = document.createElement('span');
+        tag.className = 'tag ' + (TAG_JENJANG[generus.jenjang] || 'tag-info');
+        tag.textContent = LABEL_JENJANG[generus.jenjang] || generus.jenjang || '—';
+        tdJenjang.append(tag);
+
+        const tdKelas = document.createElement('td');
+        tdKelas.textContent = generus.kelas_sekolah || '—';
+
+        const tdWilayah = document.createElement('td');
+        tdWilayah.textContent = `${generus.kelompok_nama || '—'} · ${generus.desa_nama || '—'}`;
+
+        const tdKode = document.createElement('td');
+        tdKode.className = 'kode-cell';
+        tdKode.textContent = generus.kode_manual || '—';
+
+        const tdQr = document.createElement('td');
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'qr-btn';
+        btn.setAttribute('aria-label', `Lihat QR ${generus.nama}`);
+        btn.title = 'Tampilkan kartu QR';
+        btn.append(buatIkonQr(), document.createTextNode('QR'));
+        btn.addEventListener('click', () => bukaModalQr(generus));
+        tdQr.append(btn);
+
+        tr.append(tdNama, tdJenjang, tdKelas, tdWilayah, tdKode, tdQr);
+        fragment.append(tr);
+      }
+
+      qrRows.replaceChildren(fragment);
+      qrTableWrap.hidden = false;
+      cetakSemua.disabled = false;
+      pesan.textContent =
+        tampilGenerus.length === semuaGenerus.length
+          ? `Menampilkan ${tampilGenerus.length} generus. Klik tanda QR pada nama untuk menampilkan kartu.`
+          : `Menampilkan ${tampilGenerus.length} dari ${semuaGenerus.length} generus.`;
+    }
+
+    cariNama.addEventListener('input', renderTabel);
+    filterJenjang.addEventListener('change', renderTabel);
+    filterDesa.addEventListener('change', () => {
+      segarkanFilterKelompok();
+      renderTabel();
+    });
+    filterKelompok.addEventListener('change', renderTabel);
 
     async function mulai() {
       try {
@@ -156,12 +445,6 @@
           return;
         }
         if (!meResponse.ok) throw new Error('Gagal memeriksa akun.');
-
-        const me = await meResponse.json();
-        if (me.user.role !== 'kelompok') {
-          pesan.textContent = 'Halaman ini untuk pengurus kelompok.';
-          return;
-        }
 
         const response = await fetch('/api/generus?status=approved', {
           cache: 'no-store',
@@ -177,18 +460,11 @@
           throw new Error('Data generus tidak tersedia.');
         }
 
-        if (data.generus.length === 0) {
-          pesan.textContent =
-            'Belum ada generus yang disetujui. Minta persetujuan Admin dulu.';
-          return;
-        }
-
-        for (const generus of data.generus) {
-          daftar.append(buatKartu(generus));
-        }
-
-        pesan.textContent = `${data.generus.length} kartu siap dicetak.`;
-        cetakSemua.disabled = false;
+        semuaGenerus = data.generus.sort((a, b) =>
+          (a.nama || '').localeCompare(b.nama || '', 'id')
+        );
+        isiFilterWilayah();
+        renderTabel();
       } catch {
         pesan.textContent = 'Data belum bisa dimuat. Coba muat ulang halaman.';
       }

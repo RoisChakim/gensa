@@ -5,9 +5,9 @@ const crypto = require('node:crypto');
 const nodemailer = require('nodemailer');
 const db = require('../db');
 const { fail, sendJson } = require('../middleware/errors');
-const { normalizedEmail, passwordValue, optionalId, requiredString } = require('../middleware/validate');
+const { normalizedEmail, passwordValue, positiveId, optionalId, requiredString } = require('../middleware/validate');
 const { readJson, randomString, sessionCookie, requestSecure, requestProtocol } = require('../middleware/http');
-const { rateState, recordLoginFailure, checkResetRateLimit, requireRole, loginFailures } = require('../middleware/auth');
+const { rateState, recordLoginFailure, clearLoginFailures, checkResetRateLimit, requireRole } = require('../middleware/auth');
 const {
   PORT, SESSION_SECRET, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET,
   GOOGLE_REDIRECT_URI, SESSION_SECONDS, RESET_SECONDS, APP_URL,
@@ -19,7 +19,7 @@ async function login(req, res) {
   const body = await readJson(req);
   const email = normalizedEmail(body.email);
   const password = passwordValue(body.password, 'Password');
-  const state = rateState(email);
+  const state = await rateState(email);
 
   if (state && state.count >= 5) {
     fail(429, 'Terlalu banyak percobaan. Coba lagi nanti.');
@@ -37,11 +37,11 @@ async function login(req, res) {
   const valid = user && user.active && await bcrypt.compare(password, user.password_hash);
 
   if (!valid) {
-    recordLoginFailure(email);
+    await recordLoginFailure(email);
     fail(401, 'Email atau password salah.');
   }
 
-  loginFailures.delete(email);
+  await clearLoginFailures(email);
 
   const token = crypto.randomBytes(32).toString('hex');
   await db.query(
@@ -124,7 +124,58 @@ async function createUser(req, res, auth) {
     throw error;
   }
 
-  sendJson(res, 201, { user: result.rows[0], initial_password: initialPassword });
+  const protocol = requestProtocol(req).slice(0, -1);
+  const base = APP_URL || `${protocol}://127.0.0.1:${PORT}`;
+  const loginLink = `${base}/login.html`;
+  const emailTerkirim = await kirimEmailAkunBaru({
+    email: result.rows[0].email,
+    initialPassword,
+    loginLink,
+  });
+
+  sendJson(res, 201, {
+    user: result.rows[0],
+    initial_password: initialPassword,
+    email_terkirim: emailTerkirim,
+  });
+}
+
+async function deleteUser(res, auth, id) {
+  requireRole(auth.user, 'admin');
+  id = positiveId(id, 'ID akun');
+
+  if (id === auth.user.id) {
+    fail(409, 'Tidak dapat menghapus akun Anda sendiri.');
+  }
+
+  const client = await db.getClient();
+  let deleted;
+  try {
+    await client.query('BEGIN');
+
+    const existing = await client.query(
+      'SELECT id, email, role FROM users WHERE id = $1 FOR UPDATE',
+      [id]
+    );
+    if (existing.rowCount !== 1) fail(404, 'Akun tidak ditemukan.');
+    deleted = existing.rows[0];
+
+    await client.query('DELETE FROM users WHERE id = $1', [id]);
+    await client.query(
+      'DELETE FROM rate_limits WHERE key IN ($1, $2)',
+      [`login:${deleted.email.toLowerCase()}`, `reset:email:${deleted.email.toLowerCase()}`]
+    );
+
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+
+  res.setHeader('Cache-Control', 'no-store');
+  sendJson(res, 200, { ok: true, id: deleted.id, email: deleted.email });
 }
 
 async function changePassword(req, res, auth) {
@@ -236,21 +287,80 @@ function periksaStateGoogle(value) {
   }
 }
 
+function escapeHtml(value) {
+  return String(value).replace(
+    /[&<>"']/g,
+    (character) => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;',
+    })[character]
+  );
+}
+
+async function kirimEmailAkunBaru({ email, initialPassword, loginLink }) {
+  if (!SMTP_TERKONFIGURASI) return false;
+
+  try {
+    const safeEmail = escapeHtml(email);
+    const safePassword = escapeHtml(initialPassword);
+    const safeLink = escapeHtml(loginLink);
+
+    const transporter = nodemailer.createTransport({
+      host: SMTP_HOST,
+      port: SMTP_PORT,
+      secure: SMTP_SECURE,
+      auth: {
+        user: SMTP_USER,
+        pass: SMTP_PASS,
+      },
+    });
+
+    await transporter.sendMail({
+      from: SMTP_FROM,
+      to: email,
+      subject: 'Akun GENSA baru Anda telah dibuat',
+      text:
+        `Assalamu'alaikum warahmatullahi wabarakatuh,\n\n` +
+        `Akun GENSA Anda telah dibuat oleh Admin. Berikut informasi untuk masuk:\n` +
+        `- Email: ${email}\n` +
+        `- Password sementara: ${initialPassword}\n\n` +
+        `Silakan masuk melalui tautan berikut:\n${loginLink}\n\n` +
+        `Demi keamanan, Anda wajib mengganti password saat pertama kali masuk.\n\n` +
+        `Semoga kita semua selalu diberikan aman, selamat, lancar, dan barokah dunia akhirat.\n\n` +
+        `Syukur alhamdulillahi jaza kumullohu khoiro.\n` +
+        `GENSA — Platform Manajemen Generus`,
+      html: `
+        <div style="background-color: #F6F1E9; color: #2C2620; padding: 24px; font-family: sans-serif; line-height: 1.6;">
+          <p style="margin-top: 0;">Assalamu&#39;alaikum warahmatullahi wabarakatuh,</p>
+          <p>Akun GENSA Anda telah dibuat oleh Admin. Berikut informasi untuk masuk:</p>
+          <table style="border-collapse: collapse; margin: 14px 0;">
+            <tr><td style="padding: 4px 14px 4px 0; color: #7A6F61;"><strong>Email</strong></td><td>${safeEmail}</td></tr>
+            <tr><td style="padding: 4px 14px 4px 0; color: #7A6F61;"><strong>Password sementara</strong></td><td><code style="font-size: 15px; background: #FFFDF8; padding: 2px 6px; border: 1px solid #DCCFB6; border-radius: 4px;">${safePassword}</code></td></tr>
+          </table>
+          <p><a href="${safeLink}" style="color: #5F7A57; font-weight: 700;">Masuk ke GENSA</a></p>
+          <p style="font-size: 13px; color: #7A6F61;">Demi keamanan, Anda wajib mengganti password saat pertama kali masuk.</p>
+          <p>Semoga selalu diberikan aman, selamat, lancar, dan barokah dunia akhirat.</p>
+          <p style="margin-bottom: 4px;"><strong>Syukur alhamdulillahi jaza kumullohu khoiro.</strong></p>
+          <p style="font-size: 13px; color: #7A6F61; margin-top: 0;">GENSA — Platform Manajemen Generus</p>
+        </div>
+      `,
+    });
+
+    return true;
+  } catch {
+    // R4: jangan tulis password sementara atau pesan error mentah SMTP ke log.
+    console.error('Gagal mengirim email akun baru:', 'Pengiriman SMTP gagal. Periksa konfigurasi SMTP.');
+    return false;
+  }
+}
+
 async function kirimEmailReset(email, link) {
   if (!SMTP_TERKONFIGURASI) return false;
 
   try {
-    const escapeHtml = (value) => String(value).replace(
-      /[&<>"']/g,
-      (character) => ({
-        '&': '&amp;',
-        '<': '&lt;',
-        '>': '&gt;',
-        '"': '&quot;',
-        "'": '&#39;',
-      })[character]
-    );
-
     const safeEmail = escapeHtml(email);
     const safeLink = escapeHtml(link);
 
@@ -292,7 +402,7 @@ async function kirimEmailReset(email, link) {
 async function requestReset(req, res) {
   const body = await readJson(req);
   const email = normalizedEmail(body.email);
-  checkResetRateLimit(req, email);
+  await checkResetRateLimit(req, email);
 
   const result = await db.query(
     'SELECT id, email, password_hash FROM users WHERE lower(email) = $1 AND active = true',
@@ -613,8 +723,8 @@ async function callbackLoginGoogle(req, res, url) {
 }
 
 module.exports = {
-  login, logout, createUser, changePassword, resetSignature,
-  passwordFingerprint, buatStateGoogle, periksaStateGoogle, kirimEmailReset,
-  requestReset, parseResetToken, confirmReset, mulaiLoginGoogle,
-  callbackLoginGoogle,
+  login, logout, createUser, deleteUser, changePassword, resetSignature,
+  passwordFingerprint, buatStateGoogle, periksaStateGoogle, kirimEmailAkunBaru,
+  kirimEmailReset, requestReset, parseResetToken, confirmReset,
+  mulaiLoginGoogle, callbackLoginGoogle,
 };

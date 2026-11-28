@@ -1,6 +1,9 @@
 'use strict';
 
-const { Pool } = require('pg');
+const { Pool, types } = require('pg');
+
+// SQL DATE is a calendar date, not a midnight timestamp in the host timezone.
+types.setTypeParser(1082, (value) => value);
 
 if (!process.env.DATABASE_URL) {
   throw new Error('DATABASE_URL wajib diisi.');

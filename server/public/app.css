@@ -43,8 +43,39 @@ label{display:block;font-weight:600;margin-bottom:6px}
 .hint{font-size:13px;color:var(--muted);margin-bottom:14px}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 
+/* ---------- Transisi antar menu (sidebar tetap, hanya konten yang berganti) ---------- */
+@view-transition{navigation:auto}
+.sidebar{view-transition-name:gensa-sidebar}
+.main,.app-layout>main{view-transition-name:gensa-main}
+::view-transition-old(gensa-sidebar),
+::view-transition-new(gensa-sidebar){animation:none;mix-blend-mode:normal}
+::view-transition-old(gensa-main){animation:90ms ease-out both gensa-main-out}
+::view-transition-new(gensa-main){animation:150ms ease-out both gensa-main-in}
+@keyframes gensa-main-out{from{opacity:1}to{opacity:0}}
+@keyframes gensa-main-in{from{opacity:0}to{opacity:1}}
+
 /* ---------- Shell aplikasi ---------- */
-#appView{display:none;min-height:100vh}
+#appView{display:block;min-height:100vh}
+html[data-nav-role="admin"] #kelasMenu,
+html[data-nav-role="admin"] #akunLink,
+html[data-nav-role="admin"] #accountLink{display:flex !important}
+#startupStatus,#startup,#bootMessage{
+  position:fixed !important;
+  top:16px;
+  right:20px;
+  z-index:60;
+  max-width:340px !important;
+  margin:0 !important;
+  padding:8px 14px !important;
+  font-size:13px;
+  font-weight:600;
+  color:var(--muted);
+  background:var(--card);
+  border:1px solid var(--line2);
+  border-radius:999px;
+  box-shadow:var(--shadow);
+}
+#startupStatus[hidden],#startup[hidden],#bootMessage[hidden]{display:none !important}
 .app-layout{display:flex;min-height:100vh}
 .sidebar{width:248px;flex:0 0 248px;background:#FBF7EE;border-right:1px solid var(--line);padding:20px 14px;
   display:flex;flex-direction:column;gap:4px;position:sticky;top:0;height:100vh;left:0;overflow-y:auto;height:100dvh}
@@ -374,30 +405,36 @@ video{display:block;width:100%;max-height:360px;border-radius:10px;background:va
 .auth-page .auth-forgot{font-size:13px}
 .auth-page .auth-forgot:hover,
 .auth-page .back a:hover{text-decoration:underline}
-.auth-page .auth-password{position:relative}
-.auth-page .auth-main .auth-password input:not([type="button"]){padding-right:54px}
+.auth-page .auth-password{position:relative;display:flex;align-items:center}
+.auth-page .auth-main .auth-password input:not([type="button"]){padding-right:52px}
 .auth-page .auth-password-toggle{
   position:absolute;
-  top:2px;
-  right:2px;
-  display:block;
-  width:44px;
-  min-width:44px;
-  height:44px;
-  min-height:44px;
+  top:50%;
+  right:4px;
+  transform:translateY(-50%);
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  width:40px;
+  min-width:40px;
+  height:40px;
+  min-height:40px;
   margin:0;
   padding:0;
   border:0;
-  border-radius:10px;
+  border-radius:9px;
   box-shadow:none;
   appearance:none;
-  background:transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235F7A57' stroke-width='1.8'%3E%3Cpath d='M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E") center/22px 22px no-repeat;
-  color:transparent;
-  font-size:0;
+  background:transparent;
+  color:var(--lime);
   cursor:pointer;
 }
+.auth-page .auth-password-toggle svg{width:20px;height:20px;display:block}
+.auth-page .auth-password-toggle .icon-eye-off{display:none}
+.auth-page .auth-password-toggle[aria-pressed="true"] .icon-eye{display:none}
+.auth-page .auth-password-toggle[aria-pressed="true"] .icon-eye-off{display:block}
 .auth-page .auth-password-toggle:hover,
-.auth-page .auth-password-toggle[aria-pressed="true"]{background-color:rgba(95,122,87,.08)}
+.auth-page .auth-password-toggle[aria-pressed="true"]{background-color:rgba(95,122,87,.1)}
 .auth-page .auth-main button[type="submit"]{
   display:block;
   width:100%;

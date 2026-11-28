@@ -2,9 +2,16 @@
   "name": "server",
   "version": "1.0.0",
   "description": "",
-  "main": "seed.js",
+  "main": "index.js",
+  "engines": { "node": ">=22.0.0" },
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "start": "node --env-file-if-exists=.env index.js",
+    "dev": "node --env-file-if-exists=.env --watch index.js",
+    "migrate": "node --env-file-if-exists=.env migrate.js",
+    "seed": "node --env-file-if-exists=.env seed.js",
+    "setup:local": "node scripts/setup-local.js",
+    "test": "node --test testing/*.test.js",
+    "test:smoke": "node scripts/smoke-runner.js"
   },
   "keywords": [],
   "author": "",
@@ -14,8 +21,10 @@
     "docx": "^9.16.0",
     "exceljs": "^4.4.0",
     "jsqr": "^1.4.0",
-    "nodemailer": "^7.0.0",
+    "nodemailer": "^10.6.1",
     "pg": "^8.23.1",
     "qrcode": "^1.5.4"
-  }
+  },
+  "overrides": { "exceljs": { "uuid": "^11.1.1" } },
+  "devDependencies": { "pngjs": "^5.0.0" }
 }

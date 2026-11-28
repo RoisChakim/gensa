@@ -1,6 +1,5 @@
-const CACHE_NAME = 'gensa-v2';
+const CACHE_NAME = 'gensa-v15';
 const CORE = [
-  '/',
   '/login.html',
   '/dashboard.html',
   '/generus.html',
@@ -17,6 +16,7 @@ const CORE = [
   '/icon-192.png',
   '/icon-512.png',
   '/jsQR.js',
+  '/nav-shell.js',
   '/app.css',
 ];
 
@@ -46,25 +46,41 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
 
   const url = new URL(event.request.url);
-  if (url.pathname.startsWith('/api/')) return;
+  if (url.origin !== self.location.origin) return;
+  // Jangan intercept '/' (redirect 302) maupun endpoint '/api/'.
+  if (url.pathname === '/' || url.pathname.startsWith('/api/')) return;
+
+  if (event.request.mode === 'navigate') {
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE_NAME);
+      try {
+        const response = await fetch(event.request);
+        if (response.status === 200 && response.type === 'basic' && !response.redirected) {
+          try {
+            await cache.put(event.request, response.clone());
+          } catch {
+            // Abaikan gagal simpan cache; tetap kembalikan respons jaringan.
+          }
+        }
+        return response;
+      } catch (error) {
+        const cached = await cache.match(event.request);
+        if (cached && !cached.redirected) return cached;
+        const fallback = await cache.match('/login.html');
+        if (fallback && !fallback.redirected) return fallback;
+        throw error;
+      }
+    })());
+    return;
+  }
 
   event.respondWith((async () => {
     const cache = await caches.open(CACHE_NAME);
     const cached = await cache.match(event.request);
-    if (cached) return cached;
+    if (cached && !cached.redirected) return cached;
 
-    let response;
-    try {
-      response = await fetch(event.request);
-    } catch (error) {
-      if (event.request.mode === 'navigate') {
-        const fallback = await cache.match('/login.html');
-        if (fallback) return fallback;
-      }
-      throw error;
-    }
-
-    if (response.status === 200 && response.type === 'basic') {
+    const response = await fetch(event.request);
+    if (response.status === 200 && response.type === 'basic' && !response.redirected) {
       try {
         await cache.put(event.request, response.clone());
       } catch {

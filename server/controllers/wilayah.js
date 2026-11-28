@@ -26,12 +26,204 @@ async function listUsers(res, auth) {
 
 // Daftar wilayah untuk form buat akun (M3): semua desa + kelompok.
 
+async function updateDaerah(req, res, auth, id) {
+  requireRole(auth.user, 'admin');
+  id = positiveId(id, 'ID daerah');
+  const body = await readJson(req);
+  if (Object.keys(body).some(key => key !== 'nama')) fail(400, 'Ada field yang tidak diizinkan.');
+  const nama = requiredString(body.nama, 'Nama daerah', 100);
+  try {
+    const result = await db.query(
+      'UPDATE daerah SET nama = $1 WHERE id = $2 RETURNING id, nama',
+      [nama, id]
+    );
+    if (!result.rows.length) fail(404, 'Daerah tidak ditemukan.');
+    res.setHeader('Cache-Control', 'no-store');
+    sendJson(res, 200, { daerah: result.rows[0] });
+  } catch (error) {
+    if (error.code === '23505') fail(409, 'Nama daerah sudah digunakan.');
+    throw error;
+  }
+}
+
+async function createDesa(req, res, auth) {
+  requireRole(auth.user, 'admin');
+  const body = await readJson(req);
+  if (Object.keys(body).some(key => !['nama', 'daerah_id'].includes(key))) {
+    fail(400, 'Ada field yang tidak diizinkan.');
+  }
+  const nama = requiredString(body.nama, 'Nama desa', 100);
+  let daerahId;
+  if (Object.hasOwn(body, 'daerah_id') && body.daerah_id !== '' && body.daerah_id !== null) {
+    daerahId = positiveId(body.daerah_id, 'ID daerah');
+  } else {
+    const first = await db.query('SELECT id FROM daerah ORDER BY id LIMIT 1');
+    if (!first.rows.length) fail(400, 'Daerah tidak ditemukan.');
+    daerahId = first.rows[0].id;
+  }
+  try {
+    const result = await db.query(
+      'INSERT INTO desa (daerah_id, nama) VALUES ($1, $2) RETURNING id, daerah_id, nama',
+      [daerahId, nama]
+    );
+    res.setHeader('Cache-Control', 'no-store');
+    sendJson(res, 201, { desa: result.rows[0] });
+  } catch (error) {
+    if (error.code === '23505') fail(409, 'Nama desa sudah ada di daerah ini.');
+    if (error.code === '23503') fail(400, 'Daerah tidak ditemukan.');
+    throw error;
+  }
+}
+
+async function updateDesa(req, res, auth, id) {
+  requireRole(auth.user, 'admin');
+  id = positiveId(id, 'ID desa');
+  const body = await readJson(req);
+  if (Object.keys(body).some(key => key !== 'nama')) fail(400, 'Ada field yang tidak diizinkan.');
+  const nama = requiredString(body.nama, 'Nama desa', 100);
+  try {
+    const result = await db.query(
+      'UPDATE desa SET nama = $1 WHERE id = $2 RETURNING id, daerah_id, nama',
+      [nama, id]
+    );
+    if (!result.rows.length) fail(404, 'Desa tidak ditemukan.');
+    res.setHeader('Cache-Control', 'no-store');
+    sendJson(res, 200, { desa: result.rows[0] });
+  } catch (error) {
+    if (error.code === '23505') fail(409, 'Nama desa sudah ada di daerah ini.');
+    throw error;
+  }
+}
+
+async function deleteDesa(res, auth, id) {
+  requireRole(auth.user, 'admin');
+  id = positiveId(id, 'ID desa');
+
+  const client = await db.getClient();
+  try {
+    await client.query('BEGIN');
+    const existing = await client.query(
+      'SELECT id FROM desa WHERE id = $1 FOR UPDATE',
+      [id]
+    );
+    if (!existing.rows.length) fail(404, 'Desa tidak ditemukan.');
+
+    const usage = await client.query(
+      `SELECT EXISTS (SELECT 1 FROM kelompok WHERE desa_id = $1)
+           OR EXISTS (SELECT 1 FROM users WHERE desa_id = $1)
+           OR EXISTS (SELECT 1 FROM pertemuan WHERE desa_id = $1) AS dipakai`,
+      [id]
+    );
+    if (usage.rows[0].dipakai) fail(409, 'Desa masih dipakai oleh kelompok, akun, atau pertemuan.');
+
+    await client.query('DELETE FROM desa WHERE id = $1', [id]);
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    if (error.code === '23503') fail(409, 'Desa masih dipakai oleh kelompok, akun, atau pertemuan.');
+    throw error;
+  } finally {
+    client.release();
+  }
+
+  res.setHeader('Cache-Control', 'no-store');
+  sendJson(res, 200, { ok: true });
+}
+
+async function createKelompok(req, res, auth) {
+  requireRole(auth.user, 'admin');
+  const body = await readJson(req);
+  if (Object.keys(body).some(key => !['nama', 'desa_id'].includes(key))) {
+    fail(400, 'Ada field yang tidak diizinkan.');
+  }
+  const nama = requiredString(body.nama, 'Nama kelompok', 100);
+  const desaId = positiveId(body.desa_id, 'ID desa');
+  try {
+    const result = await db.query(
+      'INSERT INTO kelompok (desa_id, nama) VALUES ($1, $2) RETURNING id, desa_id, nama',
+      [desaId, nama]
+    );
+    res.setHeader('Cache-Control', 'no-store');
+    sendJson(res, 201, { kelompok: result.rows[0] });
+  } catch (error) {
+    if (error.code === '23505') fail(409, 'Nama kelompok sudah ada di desa ini.');
+    if (error.code === '23503') fail(400, 'Desa tidak ditemukan.');
+    throw error;
+  }
+}
+
+async function updateKelompok(req, res, auth, id) {
+  requireRole(auth.user, 'admin');
+  id = positiveId(id, 'ID kelompok');
+  const body = await readJson(req);
+  if (Object.keys(body).some(key => key !== 'nama')) fail(400, 'Ada field yang tidak diizinkan.');
+  const nama = requiredString(body.nama, 'Nama kelompok', 100);
+  try {
+    const result = await db.query(
+      'UPDATE kelompok SET nama = $1 WHERE id = $2 RETURNING id, desa_id, nama',
+      [nama, id]
+    );
+    if (!result.rows.length) fail(404, 'Kelompok tidak ditemukan.');
+    res.setHeader('Cache-Control', 'no-store');
+    sendJson(res, 200, { kelompok: result.rows[0] });
+  } catch (error) {
+    if (error.code === '23505') fail(409, 'Nama kelompok sudah ada di desa ini.');
+    throw error;
+  }
+}
+
+async function deleteKelompok(res, auth, id) {
+  requireRole(auth.user, 'admin');
+  id = positiveId(id, 'ID kelompok');
+
+  const client = await db.getClient();
+  try {
+    await client.query('BEGIN');
+    const existing = await client.query(
+      'SELECT id FROM kelompok WHERE id = $1 FOR UPDATE',
+      [id]
+    );
+    if (!existing.rows.length) fail(404, 'Kelompok tidak ditemukan.');
+
+    const usage = await client.query(
+      `SELECT EXISTS (SELECT 1 FROM users WHERE kelompok_id = $1)
+           OR EXISTS (SELECT 1 FROM generus WHERE kelompok_id = $1)
+           OR EXISTS (SELECT 1 FROM pertemuan WHERE kelompok_id = $1)
+           OR EXISTS (SELECT 1 FROM tugas WHERE kelompok_id = $1) AS dipakai`,
+      [id]
+    );
+    if (usage.rows[0].dipakai) fail(409, 'Kelompok masih dipakai oleh akun, generus, pertemuan, atau tugas.');
+
+    await client.query('DELETE FROM kelompok WHERE id = $1', [id]);
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    if (error.code === '23503') fail(409, 'Kelompok masih dipakai oleh akun, generus, pertemuan, atau tugas.');
+    throw error;
+  } finally {
+    client.release();
+  }
+
+  res.setHeader('Cache-Control', 'no-store');
+  sendJson(res, 200, { ok: true });
+}
+
 async function listWilayah(res, auth) {
   // Nama wilayah sesuai lingkup peran pemanggil: admin/daerah melihat
   // semua, desa hanya desanya + kelompok di dalamnya, kelompok hanya
   // kelompoknya sendiri (plus nama desanya untuk label).
   const role = auth.user.role;
 
+  const daerah = await db.query(
+    `SELECT id, nama FROM daerah
+     WHERE ($1::text IN ('admin', 'daerah'))
+        OR ($1::text = 'desa' AND id = (
+          SELECT daerah_id FROM desa WHERE id = $2))
+        OR ($1::text = 'kelompok' AND id = (
+          SELECT d.daerah_id FROM desa d JOIN kelompok k ON k.desa_id = d.id WHERE k.id = $3))
+     ORDER BY nama`,
+    [role, auth.user.desa_id, auth.user.kelompok_id]
+  );
   const desa = await db.query(
     `SELECT id, daerah_id, nama FROM desa
      WHERE ($1::text IN ('admin', 'daerah'))
@@ -50,7 +242,7 @@ async function listWilayah(res, auth) {
     [role, auth.user.desa_id, auth.user.kelompok_id]
   );
 
-  sendJson(res, 200, { desa: desa.rows, kelompok: kelompok.rows });
+  sendJson(res, 200, { daerah: daerah.rows, desa: desa.rows, kelompok: kelompok.rows });
 }
 
 // Kelola Kelas (M7, Sesi 13A): daftar, tambah, ubah, hapus kelas.
@@ -318,4 +510,6 @@ function statusSistem(res, auth) {
 module.exports = {
   listUsers, listWilayah, listKelas, createKelas, updateKelas, deleteKelas,
   listRiwayatKelas, ringkasan, statusSistem,
+  updateDaerah, createDesa, updateDesa, deleteDesa,
+  createKelompok, updateKelompok, deleteKelompok,
 };

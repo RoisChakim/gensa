@@ -10,7 +10,29 @@ const { requiredString, positiveId, validDate, materiPositiveId } = require('../
 const { readJson, readFotoBody, randomString } = require('../middleware/http');
 const { requireRole } = require('../middleware/auth');
 const { buatNotifikasi } = require('../models/notifikasi');
+const { generusScopeWhere } = require('../models/scope');
 const { JENIS_KELAMIN, TINGKAT, STATUSES, UPLOADS_DIR, MANUAL_ALPHABET } = require('../config');
+
+async function listRiwayatKehadiran(res, auth, id) {
+  id = positiveId(id, 'ID generus');
+  if (!['admin', 'daerah', 'desa', 'kelompok'].includes(auth.user.role)) {
+    fail(403, 'Anda tidak memiliki akses.');
+  }
+  const scope = generusScopeWhere(auth);
+  const result = await db.query(
+    `SELECT a.id, p.tanggal, p.tingkat, a.status
+     FROM generus g
+     JOIN kelompok k ON k.id = g.kelompok_id
+     LEFT JOIN absensi a ON a.generus_id = g.id
+     LEFT JOIN pertemuan p ON p.id = a.pertemuan_id
+     WHERE ${scope.sql} AND g.id = $4
+     ORDER BY p.tanggal DESC, a.id DESC`,
+    [...scope.values, id]
+  );
+  if (!result.rows.length) fail(404, 'Generus tidak ditemukan.');
+  res.setHeader('Cache-Control', 'no-store');
+  sendJson(res, 200, { riwayat: result.rows.filter(row => row.id !== null) });
+}
 
 async function createGenerus(req, res, auth) {
   requireRole(auth.user, 'kelompok');
@@ -788,5 +810,5 @@ async function qrSvg(req, res, auth, id) {
 module.exports = {
   createGenerus, listGenerus, approveGenerus, rejectGenerus, requestDelete,
   approveDelete, rejectDelete, ajukanUlangGenerus, updateGenerus, uploadFoto,
-  getFoto, qrSvg,
+  getFoto, qrSvg, listRiwayatKehadiran,
 };

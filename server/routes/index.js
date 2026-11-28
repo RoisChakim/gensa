@@ -26,7 +26,7 @@ const {
   requestProtocol, requestSecure, checkOrigin,
 } = require('../middleware/http');
 const {
-  loginFailures, resetAttempts, izinAttempts, rateState, recordLoginFailure,
+  rateState, recordLoginFailure, clearLoginFailures,
   clientIp, checkIzinRateLimit, checkResetRateLimit, authenticate, requireRole,
   publicUser,
 } = require('../middleware/auth');
@@ -41,7 +41,7 @@ const {
 } = require('../models/laporan');
 const { readMateriBody, getMateriTugas, ambilPenilaian } = require('../models/penilaian');
 const {
-  login, logout, createUser, changePassword, resetSignature,
+  login, logout, createUser, deleteUser, changePassword, resetSignature,
   passwordFingerprint, buatStateGoogle, periksaStateGoogle, kirimEmailReset,
   requestReset, parseResetToken, confirmReset, mulaiLoginGoogle,
   callbackLoginGoogle,
@@ -49,11 +49,13 @@ const {
 const {
   createGenerus, listGenerus, approveGenerus, rejectGenerus, requestDelete,
   approveDelete, rejectDelete, ajukanUlangGenerus, updateGenerus, uploadFoto,
-  getFoto, qrSvg,
+  getFoto, qrSvg, listRiwayatKehadiran,
 } = require('../controllers/generus');
 const {
   listUsers, listWilayah, listKelas, createKelas, updateKelas, deleteKelas,
   listRiwayatKelas, ringkasan, statusSistem,
+  updateDaerah, createDesa, updateDesa, deleteDesa,
+  createKelompok, updateKelompok, deleteKelompok,
 } = require('../controllers/wilayah');
 const {
   listNotifikasi, hitungBelumDibaca, tandaiDibaca, tandaiSemuaDibaca,
@@ -187,6 +189,11 @@ if (req.method === 'POST' && pathname === '/api/izin/verifikasi') {
   }
 
   const riwayatKelasMatch = pathname.match(/^\/api\/generus\/([1-9]\d*)\/riwayat-kelas$/);
+  const kehadiranMatch = pathname.match(/^\/api\/generus\/([1-9]\d*)\/riwayat-kehadiran$/);
+  if (req.method === 'GET' && kehadiranMatch) {
+    await listRiwayatKehadiran(res, auth, positiveId(kehadiranMatch[1], 'ID generus'));
+    return;
+  }
 
   if (req.method === 'GET' && riwayatKelasMatch) {
     await listRiwayatKelas(
@@ -207,8 +214,45 @@ if (req.method === 'POST' && pathname === '/api/izin/verifikasi') {
     return;
   }
 
+  const deleteUserMatch = pathname.match(/^\/api\/users\/([1-9]\d*)$/);
+  if (req.method === 'DELETE' && deleteUserMatch) {
+    await deleteUser(res, auth, positiveId(deleteUserMatch[1], 'ID akun'));
+    return;
+  }
+
   if (req.method === 'GET' && pathname === '/api/wilayah') {
     await listWilayah(res, auth);
+    return;
+  }
+  const daerahMatch = pathname.match(/^\/api\/daerah\/([1-9]\d*)$/);
+  if (req.method === 'PATCH' && daerahMatch) {
+    await updateDaerah(req, res, auth, positiveId(daerahMatch[1], 'ID daerah'));
+    return;
+  }
+  if (req.method === 'POST' && pathname === '/api/desa') {
+    await createDesa(req, res, auth);
+    return;
+  }
+  const desaMatch = pathname.match(/^\/api\/desa\/([1-9]\d*)$/);
+  if (req.method === 'PATCH' && desaMatch) {
+    await updateDesa(req, res, auth, positiveId(desaMatch[1], 'ID desa'));
+    return;
+  }
+  if (req.method === 'DELETE' && desaMatch) {
+    await deleteDesa(res, auth, positiveId(desaMatch[1], 'ID desa'));
+    return;
+  }
+  if (req.method === 'POST' && pathname === '/api/kelompok') {
+    await createKelompok(req, res, auth);
+    return;
+  }
+  const kelompokMatch = pathname.match(/^\/api\/kelompok\/([1-9]\d*)$/);
+  if (req.method === 'PATCH' && kelompokMatch) {
+    await updateKelompok(req, res, auth, positiveId(kelompokMatch[1], 'ID kelompok'));
+    return;
+  }
+  if (req.method === 'DELETE' && kelompokMatch) {
+    await deleteKelompok(res, auth, positiveId(kelompokMatch[1], 'ID kelompok'));
     return;
   }
 

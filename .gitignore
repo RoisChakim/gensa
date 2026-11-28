@@ -1,5 +1,7 @@
 # Dependensi dan hasil build (bila nanti ada tooling Node)
 node_modules/
+.local/
+server/uploads/
 dist/
 build/
 .next/

@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Jadwal Pengajian — GENSA</title>
   <link rel="manifest" href="/manifest.json"><meta name="theme-color" content="#8A5A33">
-    <link rel="stylesheet" href="/app.css">
+  <link rel="stylesheet" href="/app.css">
+  <script src="/nav-shell.js"></script>
 </head>
 <body>
   <div class="app-layout">
@@ -42,7 +43,6 @@
       </div>
       <span class="scope-badge" id="scopeBadge"></span>
     </div>
-suai wilayah Anda.</p>
     <p id="pesan" role="status" aria-live="polite"></p>
 
     <section class="panel" id="panel-buat" hidden aria-labelledby="judul-buat">
@@ -493,6 +493,37 @@ suai wilayah Anda.</p>
         }
 
         article.append(...baris);
+
+        if (item.selesai_pada === null && tanggalSaja(item.tanggal) >= today) {
+          const bagikan = buatElemen('a', 'Bagikan ke WhatsApp', 'btn secondary');
+          const bagianTeks = [
+            'Jadwal Pengajian GENSA',
+            `Tanggal: ${labelTanggal(item.tanggal)}`,
+            `Tingkat: ${TINGKAT[item.tingkat] || item.tingkat}`,
+            `Jenjang: ${namaJenjang}`,
+          ];
+          if (item.pengingat_jam !== null && item.pengingat_jam !== undefined) {
+            bagianTeks.push(`Pengingat: H-${item.pengingat_jam} jam`);
+          }
+          const teks = bagianTeks.join('\n');
+          bagikan.href = 'https://wa.me/?text=' + encodeURIComponent(teks);
+          bagikan.target = '_blank';
+          bagikan.rel = 'noopener noreferrer';
+          const salin = buatElemen('button', 'Salin pesan', 'secondary');
+          salin.type = 'button';
+          salin.addEventListener('click', async () => {
+            try {
+              if (!navigator.clipboard || !navigator.clipboard.writeText) throw new Error();
+              await navigator.clipboard.writeText(teks);
+              beriPesan('Pesan jadwal berhasil disalin.');
+            } catch {
+              beriPesan('Gagal menyalin otomatis. Gunakan tombol Bagikan ke WhatsApp.', true);
+            }
+          });
+          const berbagi = buatElemen('div', undefined, 'actions');
+          berbagi.append(bagikan, salin);
+          article.append(berbagi);
+        }
 
         if (bolehKelola(item)) {
           const actions = buatElemen('div', undefined, 'actions');

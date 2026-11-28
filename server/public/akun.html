@@ -6,20 +6,27 @@
   <meta name="theme-color" content="#F6F1E9">
   <title>Akun — GENSA</title>
   <link rel="manifest" href="/manifest.json">
-    <link rel="stylesheet" href="/app.css">
+  <link rel="icon" href="/icon-192.png">
+  <link rel="stylesheet" href="/app.css">
+  <script src="/nav-shell.js"></script>
   <style>
     .boot-message{max-width:560px;margin:40px auto;padding:20px}
     .account-table{min-width:680px}
     .account-table td{overflow-wrap:anywhere}
     .status-tags{display:flex;gap:6px;flex-wrap:wrap}
-    .result-card{background:rgba(124,154,110,.1);border-color:rgba(124,154,110,.3)}
+    .result-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:14px;padding:10px 14px;border-radius:10px;background:rgba(124,154,110,.1);border:1px solid rgba(124,154,110,.32)}
+    .result-bar-text{font-size:13.5px;color:var(--text);margin:0;flex:1;min-width:200px}
+    .result-bar-actions{display:flex;align-items:center;gap:6px}
+    .icon-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:6px 10px;border:1px solid var(--line2);border-radius:8px;background:var(--input);color:var(--lime);font-size:13px;font-weight:700;cursor:pointer}
+    .icon-btn:hover{border-color:var(--lime);background:rgba(95,122,87,.08)}
+    .icon-btn svg{width:18px;height:18px;display:block;flex-shrink:0}
     .result-details{display:grid;gap:8px;margin:14px 0}
     .result-details dt{font-size:12px;font-weight:700;color:var(--muted)}
     .result-details dd{overflow-wrap:anywhere}
     .password-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
     .password-row input{flex:1;min-width:0}
-    #initialPassword{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:24px;font-weight:700}
-    .password-warning{font-weight:700;color:var(--lime);margin-top:12px}
+    #initialPassword{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:16px;font-weight:700;letter-spacing:.04em}
+    .password-warning{font-size:13px;font-weight:600;color:var(--lime);margin-top:10px}
     .copy-notice{font-size:13px;color:var(--lime);margin-top:8px}
   </style>
 </head>
@@ -127,30 +134,78 @@
               </fieldset>
             </form>
 
-            <p class="form-note" id="passwordHint">Password awal dibuat otomatis oleh server dan hanya ditampilkan sekali di bawah ini. Berikan ke pemilik akun — ia wajib menggantinya saat login pertama.</p>
-          </div>
+            <p class="form-note" id="passwordHint">Password sementara dibuat otomatis oleh server dan dikirim ke email akun baru (jika SMTP aktif). Anda tetap bisa melihatnya lewat ikon mata sesaat setelah akun dibuat.</p>
 
-          <div class="card result-card" id="resultCard" aria-labelledby="resultTitle" hidden>
-            <h3 id="resultTitle" tabindex="-1">Akun Berhasil Dibuat</h3>
-            <dl class="result-details">
-              <div><dt>Email</dt><dd id="resultEmail"></dd></div>
-              <div><dt>Peran</dt><dd id="resultRole"></dd></div>
-              <div><dt>Wilayah</dt><dd id="resultWilayah"></dd></div>
-            </dl>
-            <div class="field">
-              <label for="initialPassword">Password awal</label>
-              <div class="password-row">
-                <input id="initialPassword" type="text" readonly autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="passwordWarning">
-                <button class="btn" id="copyBtn" type="button">Salin</button>
+            <div class="result-bar" id="resultCard" role="status" aria-live="polite" hidden>
+              <p class="result-bar-text" id="resultSummary"></p>
+              <div class="result-bar-actions">
+                <button class="icon-btn" id="showAccountModalBtn" type="button" aria-label="Lihat info akun dan password sementara" title="Lihat info akun &amp; password">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/>
+                    <circle cx="12" cy="12" r="3"/>
+                  </svg>
+                  <span>Lihat info</span>
+                </button>
+                <button class="btn btn-ghost btn-sm" id="dismissResultBtn" type="button" aria-label="Tutup pemberitahuan">×</button>
               </div>
             </div>
-            <p class="password-warning" id="passwordWarning">Simpan password ini — password awal tidak bisa dilihat lagi.</p>
-            <p class="copy-notice" id="copyNotice" role="status"></p>
+          </div>
+
+          <div class="card">
+            <h3>Kelola Wilayah (Daerah, Desa, Kelompok)</h3>
+            <p class="hint">Pilih item di dropdown untuk mengubah atau menghapus, atau biarkan pada "Tambah baru" untuk membuat wilayah baru. Wilayah yang masih dipakai tidak bisa dihapus.</p>
+
+            <h4>Daerah</h4>
+            <form id="ubahDaerahForm">
+              <fieldset id="ubahDaerahFields" disabled>
+                <div class="form-grid">
+                  <div class="field"><label for="ubahDaerahId">Daerah</label><select id="ubahDaerahId" required><option value="">Pilih daerah</option></select></div>
+                  <div class="field"><label for="ubahDaerahNama">Nama daerah</label><input id="ubahDaerahNama" maxlength="100" required></div>
+                </div>
+                <button class="btn" type="submit">Simpan nama daerah</button>
+              </fieldset>
+            </form>
+            <p id="ubahDaerahPesan" role="status" aria-live="polite"></p>
+
+            <h4>Desa</h4>
+            <form id="desaForm">
+              <fieldset id="desaFields" disabled>
+                <div class="form-grid">
+                  <div class="field"><label for="desaEditId">Pilih desa</label><select id="desaEditId"><option value="">— Tambah desa baru —</option></select></div>
+                  <div class="field"><label for="desaDaerah">Daerah</label><select id="desaDaerah" required><option value="">Pilih daerah</option></select></div>
+                  <div class="field full"><label for="desaNama">Nama desa</label><input id="desaNama" maxlength="100" placeholder="Ketik nama desa…" required></div>
+                </div>
+                <div class="toolbar">
+                  <button class="btn btn-lime" id="tambahDesaBtn" type="submit">Tambah</button>
+                  <button class="btn" id="ubahDesaBtn" type="button" disabled>Ubah</button>
+                  <button class="btn btn-danger" id="hapusDesaBtn" type="button" disabled>Hapus</button>
+                </div>
+              </fieldset>
+            </form>
+            <p id="desaPesan" role="status" aria-live="polite"></p>
+
+            <h4>Kelompok</h4>
+            <form id="kelompokForm">
+              <fieldset id="kelompokFields" disabled>
+                <div class="form-grid">
+                  <div class="field"><label for="kelompokEditId">Pilih kelompok</label><select id="kelompokEditId"><option value="">— Tambah kelompok baru —</option></select></div>
+                  <div class="field"><label for="kelompokDesa">Desa</label><select id="kelompokDesa" required><option value="">Pilih desa</option></select></div>
+                  <div class="field full"><label for="kelompokNama">Nama kelompok</label><input id="kelompokNama" maxlength="100" placeholder="Ketik nama kelompok…" required></div>
+                </div>
+                <div class="toolbar">
+                  <button class="btn btn-lime" id="tambahKelompokBtn" type="submit">Tambah</button>
+                  <button class="btn" id="ubahKelompokBtn" type="button" disabled>Ubah</button>
+                  <button class="btn btn-danger" id="hapusKelompokBtn" type="button" disabled>Hapus</button>
+                </div>
+              </fieldset>
+            </form>
+            <p id="kelompokPesan" role="status" aria-live="polite"></p>
           </div>
 
           <div class="card">
             <h3>Daftar Akun</h3>
-            <p class="hint">Daftar akun pengguna, dimulai dari yang terbaru.</p>
+            <p class="hint">Daftar akun pengguna, dimulai dari yang terbaru. Akun yang dihapus langsung terputus dan harus dibuat ulang jika ingin masuk kembali.</p>
+            <p class="message" id="listNotice" role="status" aria-live="polite" hidden></p>
             <p class="message error-message" id="listError" role="alert" hidden></p>
             <p class="empty" id="listStatus" role="status">Memuat daftar akun…</p>
             <div class="table-wrap" id="tableWrap" role="region" aria-label="Daftar akun pengguna" tabindex="0" hidden>
@@ -162,6 +217,7 @@
                     <th scope="col">Wilayah</th>
                     <th scope="col">Status</th>
                     <th scope="col">Dibuat</th>
+                    <th scope="col">Aksi</th>
                   </tr>
                 </thead>
                 <tbody id="accountRows"></tbody>
@@ -170,6 +226,30 @@
           </div>
         </section>
       </main>
+    </div>
+  </div>
+
+  <div class="modal-back" id="accountInfoModal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="resultTitle" tabindex="-1">
+      <h3 id="resultTitle" tabindex="-1">Informasi Akun Baru</h3>
+      <dl class="result-details">
+        <div><dt>Email</dt><dd id="resultEmail"></dd></div>
+        <div><dt>Peran</dt><dd id="resultRole"></dd></div>
+        <div><dt>Wilayah</dt><dd id="resultWilayah"></dd></div>
+        <div><dt>Status email</dt><dd id="resultEmailStatus"></dd></div>
+      </dl>
+      <div class="field">
+        <label for="initialPassword">Password sementara</label>
+        <div class="password-row">
+          <input id="initialPassword" type="text" readonly autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="passwordWarning">
+          <button class="btn" id="copyBtn" type="button">Salin</button>
+        </div>
+      </div>
+      <p class="password-warning" id="passwordWarning">Password sementara hanya tersedia pada sesi ini. Pengguna wajib menggantinya saat login pertama.</p>
+      <p class="copy-notice" id="copyNotice" role="status"></p>
+      <div class="actions">
+        <button class="btn" id="closeAccountModalBtn" type="button">Tutup</button>
+      </div>
     </div>
   </div>
 
@@ -183,6 +263,7 @@
       ['desa', 'Desa'],
       ['kelompok', 'Kelompok']
     ]);
+    const daerahById = new Map();
     const desaById = new Map();
     const kelompokById = new Map();
     const dateFormatter = new Intl.DateTimeFormat('id-ID', {
@@ -192,6 +273,7 @@
     });
 
     let isAdmin = false;
+    let currentUserId = null;
     let wilayahReady = false;
     let submitting = false;
     let redirecting = false;
@@ -287,6 +369,101 @@
       select.append(option);
     }
 
+    function resetSelect(select, placeholder) {
+      select.replaceChildren();
+      addOption(select, '', placeholder);
+    }
+
+    function formatDesaLabel(desa) {
+      if (!desa || !desa.nama) return 'Desa tidak tersedia';
+      return /^desa\s/i.test(desa.nama) ? desa.nama : 'Desa ' + desa.nama;
+    }
+
+    function syncDesaMode() {
+      const id = byId('desaEditId').value;
+      const desa = desaById.get(id);
+      const editing = Boolean(desa);
+      byId('tambahDesaBtn').disabled = editing;
+      byId('ubahDesaBtn').disabled = !editing;
+      byId('hapusDesaBtn').disabled = !editing;
+      byId('desaDaerah').disabled = editing;
+      if (editing) {
+        byId('desaDaerah').value = String(desa.daerah_id);
+        byId('desaNama').value = desa.nama;
+      }
+    }
+
+    function syncKelompokMode() {
+      const id = byId('kelompokEditId').value;
+      const kelompok = kelompokById.get(id);
+      const editing = Boolean(kelompok);
+      byId('tambahKelompokBtn').disabled = editing;
+      byId('ubahKelompokBtn').disabled = !editing;
+      byId('hapusKelompokBtn').disabled = !editing;
+      byId('kelompokDesa').disabled = editing;
+      if (editing) {
+        byId('kelompokDesa').value = String(kelompok.desa_id);
+        byId('kelompokNama').value = kelompok.nama;
+      }
+    }
+
+    function renderWilayahSelects() {
+      const selectedAccountDesa = byId('desa').value;
+      const selectedAccountKelompok = byId('kelompok').value;
+      const selectedUbahDaerah = byId('ubahDaerahId').value;
+      const selectedDesaDaerah = byId('desaDaerah').value;
+      const selectedDesaEdit = byId('desaEditId').value;
+      const selectedKelompokDesa = byId('kelompokDesa').value;
+      const selectedKelompokEdit = byId('kelompokEditId').value;
+
+      resetSelect(byId('ubahDaerahId'), 'Pilih daerah');
+      resetSelect(byId('desaDaerah'), 'Pilih daerah');
+      resetSelect(byId('desa'), 'Pilih desa');
+      resetSelect(byId('desaEditId'), '— Tambah desa baru —');
+      resetSelect(byId('kelompokDesa'), 'Pilih desa');
+      resetSelect(byId('kelompok'), 'Pilih kelompok');
+      resetSelect(byId('kelompokEditId'), '— Tambah kelompok baru —');
+
+      const daerahList = Array.from(daerahById.values()).sort((a, b) => a.nama.localeCompare(b.nama, 'id'));
+      const desaList = Array.from(desaById.values()).sort((a, b) => a.nama.localeCompare(b.nama, 'id'));
+      const kelompokList = Array.from(kelompokById.values()).sort((a, b) => a.nama.localeCompare(b.nama, 'id'));
+
+      for (const daerah of daerahList) {
+        addOption(byId('ubahDaerahId'), daerah.id, daerah.nama);
+        addOption(byId('desaDaerah'), daerah.id, daerah.nama);
+      }
+      for (const desa of desaList) {
+        addOption(byId('desa'), desa.id, desa.nama);
+        addOption(byId('desaEditId'), desa.id, desa.nama);
+        addOption(byId('kelompokDesa'), desa.id, desa.nama);
+      }
+      for (const kelompok of kelompokList) {
+        const desaLabel = formatDesaLabel(desaById.get(String(kelompok.desa_id)));
+        addOption(byId('kelompok'), kelompok.id, kelompok.nama + ' — ' + desaLabel);
+        addOption(byId('kelompokEditId'), kelompok.id, kelompok.nama + ' — ' + desaLabel);
+      }
+
+      if (desaById.has(selectedAccountDesa)) byId('desa').value = selectedAccountDesa;
+      if (kelompokById.has(selectedAccountKelompok)) byId('kelompok').value = selectedAccountKelompok;
+      if (daerahById.has(selectedUbahDaerah)) {
+        byId('ubahDaerahId').value = selectedUbahDaerah;
+      } else if (daerahList.length === 1) {
+        byId('ubahDaerahId').value = String(daerahList[0].id);
+        byId('ubahDaerahNama').value = daerahList[0].nama;
+      }
+      if (daerahById.has(selectedDesaDaerah)) {
+        byId('desaDaerah').value = selectedDesaDaerah;
+      } else if (daerahList.length === 1) {
+        byId('desaDaerah').value = String(daerahList[0].id);
+      }
+      if (desaById.has(selectedDesaEdit)) byId('desaEditId').value = selectedDesaEdit;
+      if (desaById.has(selectedKelompokDesa)) byId('kelompokDesa').value = selectedKelompokDesa;
+      if (kelompokById.has(selectedKelompokEdit)) byId('kelompokEditId').value = selectedKelompokEdit;
+
+      syncDesaMode();
+      syncKelompokMode();
+    }
+
     async function loadWilayah() {
       if (!isAdmin) return;
 
@@ -295,22 +472,238 @@
         throw new Error('Data wilayah belum dapat dimuat. Muat ulang halaman untuk mencoba lagi.');
       }
 
+      daerahById.clear();
+      desaById.clear();
+      kelompokById.clear();
+
+      for (const daerah of (Array.isArray(data.daerah) ? data.daerah : [])) {
+        daerahById.set(String(daerah.id), daerah);
+      }
       for (const desa of data.desa) {
         desaById.set(String(desa.id), desa);
-        addOption(byId('desa'), desa.id, desa.nama);
       }
-
       for (const kelompok of data.kelompok) {
         kelompokById.set(String(kelompok.id), kelompok);
-        const desa = desaById.get(String(kelompok.desa_id));
-        const desaLabel = desa ? 'Desa ' + desa.nama : 'Desa tidak tersedia';
-        addOption(byId('kelompok'), kelompok.id, kelompok.nama + ' — ' + desaLabel);
       }
 
+      renderWilayahSelects();
+
       wilayahReady = true;
+      byId('ubahDaerahFields').disabled = false;
+      byId('desaFields').disabled = false;
+      byId('kelompokFields').disabled = false;
       byId('accountFields').disabled = false;
       syncRoleFields();
     }
+
+    byId('ubahDaerahId').addEventListener('change', () => {
+      byId('ubahDaerahNama').value = daerahById.get(byId('ubahDaerahId').value)?.nama || '';
+      byId('ubahDaerahPesan').textContent = '';
+    });
+
+    byId('ubahDaerahForm').addEventListener('submit', async event => {
+      event.preventDefault();
+      const fields = byId('ubahDaerahFields');
+      if (!isAdmin || !wilayahReady || fields.disabled || !event.target.reportValidity()) return;
+      fields.disabled = true;
+      byId('ubahDaerahPesan').textContent = 'Menyimpan nama daerah…';
+      try {
+        const data = await api('/api/daerah/' + encodeURIComponent(byId('ubahDaerahId').value), {
+          method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ nama: byId('ubahDaerahNama').value.trim() })
+        });
+        daerahById.set(String(data.daerah.id), data.daerah);
+        renderWilayahSelects();
+        byId('ubahDaerahNama').value = data.daerah.nama;
+        byId('ubahDaerahPesan').textContent = 'Nama daerah berhasil disimpan.';
+      } catch (error) {
+        byId('ubahDaerahPesan').textContent = error.message;
+      } finally {
+        fields.disabled = redirecting;
+      }
+    });
+
+    byId('desaEditId').addEventListener('change', () => {
+      byId('desaPesan').textContent = '';
+      if (!byId('desaEditId').value) byId('desaNama').value = '';
+      syncDesaMode();
+    });
+
+    async function simpanUbahDesa() {
+      const fields = byId('desaFields');
+      const id = byId('desaEditId').value;
+      if (!isAdmin || !wilayahReady || fields.disabled) return;
+      if (!desaById.has(id)) {
+        byId('desaPesan').textContent = 'Pilih desa yang ingin diubah terlebih dahulu.';
+        return;
+      }
+      const nama = byId('desaNama').value.trim();
+      if (!nama) { byId('desaNama').reportValidity(); return; }
+      fields.disabled = true;
+      byId('desaPesan').textContent = 'Menyimpan nama desa…';
+      try {
+        const data = await api('/api/desa/' + encodeURIComponent(id), {
+          method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ nama })
+        });
+        desaById.set(String(data.desa.id), data.desa);
+        renderWilayahSelects();
+        byId('desaPesan').textContent = 'Nama desa berhasil diubah.';
+        await loadUsers();
+      } catch (error) {
+        byId('desaPesan').textContent = error.message;
+      } finally {
+        fields.disabled = redirecting;
+        syncDesaMode();
+      }
+    }
+
+    byId('desaForm').addEventListener('submit', async event => {
+      event.preventDefault();
+      if (byId('desaEditId').value) { await simpanUbahDesa(); return; }
+      const fields = byId('desaFields');
+      if (!isAdmin || !wilayahReady || fields.disabled || !event.target.reportValidity()) return;
+      fields.disabled = true;
+      byId('desaPesan').textContent = 'Menambahkan desa…';
+      try {
+        const data = await api('/api/desa', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ nama: byId('desaNama').value.trim(), daerah_id: byId('desaDaerah').value })
+        });
+        desaById.set(String(data.desa.id), data.desa);
+        byId('desaNama').value = '';
+        renderWilayahSelects();
+        byId('desaPesan').textContent = 'Desa berhasil ditambahkan.';
+      } catch (error) {
+        byId('desaPesan').textContent = error.message;
+      } finally {
+        fields.disabled = redirecting;
+        syncDesaMode();
+      }
+    });
+
+    byId('ubahDesaBtn').addEventListener('click', simpanUbahDesa);
+
+    byId('hapusDesaBtn').addEventListener('click', async () => {
+      const fields = byId('desaFields');
+      const id = byId('desaEditId').value;
+      const desa = desaById.get(id);
+      if (!isAdmin || !wilayahReady || fields.disabled) return;
+      if (!desa) {
+        byId('desaPesan').textContent = 'Pilih desa yang ingin dihapus terlebih dahulu.';
+        return;
+      }
+      if (!window.confirm('Hapus "' + desa.nama + '"? Hanya desa yang tidak memiliki kelompok, akun, atau pertemuan yang dapat dihapus.')) {
+        return;
+      }
+      fields.disabled = true;
+      byId('desaPesan').textContent = 'Menghapus desa…';
+      try {
+        await api('/api/desa/' + encodeURIComponent(id), { method: 'DELETE' });
+        desaById.delete(id);
+        byId('desaEditId').value = '';
+        byId('desaNama').value = '';
+        renderWilayahSelects();
+        byId('desaPesan').textContent = 'Desa berhasil dihapus.';
+        await loadUsers();
+      } catch (error) {
+        byId('desaPesan').textContent = error.message;
+      } finally {
+        fields.disabled = redirecting;
+        syncDesaMode();
+      }
+    });
+
+    byId('kelompokEditId').addEventListener('change', () => {
+      byId('kelompokPesan').textContent = '';
+      if (!byId('kelompokEditId').value) byId('kelompokNama').value = '';
+      syncKelompokMode();
+    });
+
+    async function simpanUbahKelompok() {
+      const fields = byId('kelompokFields');
+      const id = byId('kelompokEditId').value;
+      if (!isAdmin || !wilayahReady || fields.disabled) return;
+      if (!kelompokById.has(id)) {
+        byId('kelompokPesan').textContent = 'Pilih kelompok yang ingin diubah terlebih dahulu.';
+        return;
+      }
+      const nama = byId('kelompokNama').value.trim();
+      if (!nama) { byId('kelompokNama').reportValidity(); return; }
+      fields.disabled = true;
+      byId('kelompokPesan').textContent = 'Menyimpan nama kelompok…';
+      try {
+        const data = await api('/api/kelompok/' + encodeURIComponent(id), {
+          method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ nama })
+        });
+        kelompokById.set(String(data.kelompok.id), data.kelompok);
+        renderWilayahSelects();
+        byId('kelompokPesan').textContent = 'Nama kelompok berhasil diubah.';
+        await loadUsers();
+      } catch (error) {
+        byId('kelompokPesan').textContent = error.message;
+      } finally {
+        fields.disabled = redirecting;
+        syncKelompokMode();
+      }
+    }
+
+    byId('kelompokForm').addEventListener('submit', async event => {
+      event.preventDefault();
+      if (byId('kelompokEditId').value) { await simpanUbahKelompok(); return; }
+      const fields = byId('kelompokFields');
+      if (!isAdmin || !wilayahReady || fields.disabled || !event.target.reportValidity()) return;
+      fields.disabled = true;
+      byId('kelompokPesan').textContent = 'Menambahkan kelompok…';
+      try {
+        const data = await api('/api/kelompok', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ nama: byId('kelompokNama').value.trim(), desa_id: byId('kelompokDesa').value })
+        });
+        kelompokById.set(String(data.kelompok.id), data.kelompok);
+        byId('kelompokNama').value = '';
+        renderWilayahSelects();
+        byId('kelompokPesan').textContent = 'Kelompok berhasil ditambahkan dan tersedia pada pilihan akun.';
+      } catch (error) {
+        byId('kelompokPesan').textContent = error.message;
+      } finally {
+        fields.disabled = redirecting;
+        syncKelompokMode();
+      }
+    });
+
+    byId('ubahKelompokBtn').addEventListener('click', simpanUbahKelompok);
+
+    byId('hapusKelompokBtn').addEventListener('click', async () => {
+      const fields = byId('kelompokFields');
+      const id = byId('kelompokEditId').value;
+      const kelompok = kelompokById.get(id);
+      if (!isAdmin || !wilayahReady || fields.disabled) return;
+      if (!kelompok) {
+        byId('kelompokPesan').textContent = 'Pilih kelompok yang ingin dihapus terlebih dahulu.';
+        return;
+      }
+      if (!window.confirm('Hapus "' + kelompok.nama + '"? Hanya kelompok yang belum dipakai akun, generus, pertemuan, atau tugas yang dapat dihapus.')) {
+        return;
+      }
+      fields.disabled = true;
+      byId('kelompokPesan').textContent = 'Menghapus kelompok…';
+      try {
+        await api('/api/kelompok/' + encodeURIComponent(id), { method: 'DELETE' });
+        kelompokById.delete(id);
+        byId('kelompokEditId').value = '';
+        byId('kelompokNama').value = '';
+        renderWilayahSelects();
+        byId('kelompokPesan').textContent = 'Kelompok berhasil dihapus.';
+        await loadUsers();
+      } catch (error) {
+        byId('kelompokPesan').textContent = error.message;
+      } finally {
+        fields.disabled = redirecting;
+        syncKelompokMode();
+      }
+    });
 
     function wilayahLabel(user) {
       if (user.role === 'desa') {
@@ -393,6 +786,22 @@
           statusCell.append(tags);
           row.append(statusCell);
           appendCell(row, formatDate(user.created_at));
+
+          const actionCell = document.createElement('td');
+          if (user.id === currentUserId) {
+            const selfNote = document.createElement('span');
+            selfNote.className = 'muted';
+            selfNote.textContent = 'Akun Anda';
+            actionCell.append(selfNote);
+          } else {
+            const delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.className = 'btn btn-danger btn-sm';
+            delBtn.textContent = 'Hapus';
+            delBtn.addEventListener('click', () => handleDeleteUser(user, delBtn));
+            actionCell.append(delBtn);
+          }
+          row.append(actionCell);
           fragment.append(row);
         }
 
@@ -403,6 +812,34 @@
         if (!redirecting) {
           byId('listStatus').hidden = true;
           showMessage('listError', error.message);
+        }
+      }
+    }
+
+    async function handleDeleteUser(user, button) {
+      if (!isAdmin || redirecting || button.disabled) return;
+      if (!window.confirm(
+        'Hapus akun "' + user.email + '"?\n' +
+        'Sesi login akun ini akan langsung terputus. Jika ingin masuk lagi, Admin harus membuat ulang akun dengan email tersebut.'
+      )) {
+        return;
+      }
+
+      showMessage('listError', '');
+      showMessage('listNotice', '');
+      button.disabled = true;
+      button.textContent = 'Menghapus…';
+
+      try {
+        await api('/api/users/' + encodeURIComponent(user.id), { method: 'DELETE' });
+        if (redirecting) return;
+        showMessage('listNotice', 'Akun ' + user.email + ' berhasil dihapus.');
+        await loadUsers();
+      } catch (error) {
+        if (!redirecting) {
+          showMessage('listError', error.message);
+          button.disabled = false;
+          button.textContent = 'Hapus';
         }
       }
     }
@@ -464,16 +901,23 @@
           return;
         }
 
-        byId('resultEmail').textContent = data.user.email || payload.email;
+        const createdEmail = data.user.email || payload.email;
+        byId('resultEmail').textContent = createdEmail;
         byId('resultRole').textContent = roleNames.get(data.user.role || payload.role) || '—';
         byId('resultWilayah').textContent = wilayahLabel({
           ...payload,
           ...data.user
         });
+        byId('resultEmailStatus').textContent = data.email_terkirim
+          ? 'Email berisi akun & password sementara sudah dikirim ke ' + createdEmail + '.'
+          : 'Email belum terkirim (SMTP belum aktif atau gagal kirim). Salin password di bawah dan berikan manual.';
+        byId('resultSummary').textContent = data.email_terkirim
+          ? 'Akun ' + createdEmail + ' berhasil dibuat. Email & password sementara sudah dikirim.'
+          : 'Akun ' + createdEmail + ' berhasil dibuat, tetapi email belum terkirim. Klik ikon mata untuk melihat password sementara.';
         byId('initialPassword').value = data.initial_password;
         byId('copyNotice').textContent = '';
         byId('resultCard').hidden = false;
-        byId('resultTitle').focus();
+        byId('showAccountModalBtn').focus();
 
         byId('accountForm').reset();
         syncRoleFields();
@@ -486,6 +930,32 @@
         byId('createBtn').textContent = 'Buat Akun';
         byId('accountForm').removeAttribute('aria-busy');
       }
+    });
+
+    function openAccountModal() {
+      if (!byId('initialPassword').value) return;
+      const modal = byId('accountInfoModal');
+      modal.hidden = false;
+      modal.classList.add('open');
+      byId('resultTitle').focus();
+    }
+
+    function closeAccountModal() {
+      const modal = byId('accountInfoModal');
+      modal.classList.remove('open');
+      modal.hidden = true;
+      if (!byId('resultCard').hidden) byId('showAccountModalBtn').focus();
+    }
+
+    byId('showAccountModalBtn').addEventListener('click', openAccountModal);
+    byId('closeAccountModalBtn').addEventListener('click', closeAccountModal);
+    byId('dismissResultBtn').addEventListener('click', () => {
+      closeAccountModal();
+      byId('initialPassword').value = '';
+      byId('resultCard').hidden = true;
+    });
+    byId('accountInfoModal').addEventListener('click', (event) => {
+      if (event.target === byId('accountInfoModal')) closeAccountModal();
     });
 
     byId('copyBtn').addEventListener('click', async () => {
@@ -519,6 +989,10 @@
     });
 
     document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && !byId('accountInfoModal').hidden) {
+        closeAccountModal();
+        return;
+      }
       if (event.key === 'Escape' && byId('sidebar').classList.contains('open')) {
         closeMenu();
         byId('menuBtn').focus();
@@ -563,6 +1037,7 @@
         }
 
         isAdmin = user.role === 'admin';
+        currentUserId = user.id;
         const scope = isAdmin ? 'Admin · akses penuh' : roleNames.get(user.role);
 
         byId('userName').textContent = user.email;

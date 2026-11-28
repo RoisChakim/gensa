@@ -5,38 +5,45 @@ const { fail } = require('./errors');
 const { cookieToken } = require('./http');
 const { TRUST_PROXY } = require('../config');
 
-const loginFailures = new Map();
-// Batas permintaan reset password (13G): maks 5 per jam per email dan
-// maks 10 per jam per IP, supaya tautan reset tidak bisa dispam
-// (membanjiri log bila SMTP mati, membanjiri email bila SMTP jalan).
-// Seperti limit lain di file ini, Map ini ada di memori — hilang saat
-// server restart dan per-instans di serverless.
-const resetAttempts = new Map();
-// Percobaan POST /api/izin per IP (R2): maks 10 per menit.
-const izinAttempts = new Map();
-
-function rateState(email) {
-  const now = Date.now();
-
-  for (const [key, entry] of loginFailures) {
-    if (entry.expiresAt <= now) loginFailures.delete(key);
-  }
-
-  return loginFailures.get(email);
+async function bumpRateLimit(key, windowSeconds) {
+  await db.query('DELETE FROM rate_limits WHERE expires_at <= now()');
+  const result = await db.query(
+    `INSERT INTO rate_limits (key, count, expires_at)
+     VALUES ($1, 1, now() + ($2 * interval '1 second'))
+     ON CONFLICT (key) DO UPDATE
+       SET count = CASE
+             WHEN rate_limits.expires_at <= now() THEN 1
+             ELSE rate_limits.count + 1
+           END,
+           expires_at = CASE
+             WHEN rate_limits.expires_at <= now() THEN now() + ($2 * interval '1 second')
+             ELSE rate_limits.expires_at
+           END
+     RETURNING count, expires_at`,
+    [key, windowSeconds]
+  );
+  return result.rows[0];
 }
 
-function recordLoginFailure(email) {
-  const now = Date.now();
-  let entry = rateState(email);
-
-  if (!entry) {
-    entry = { count: 0, expiresAt: now + 15 * 60 * 1000 };
-    loginFailures.set(email, entry);
-  }
-  entry.count += 1;
+async function rateState(email) {
+  const result = await db.query(
+    `SELECT count, expires_at
+     FROM rate_limits
+     WHERE key = $1 AND expires_at > now()`,
+    [`login:${email}`]
+  );
+  return result.rows[0] || null;
 }
 
-// IP klien untuk rate limit izin publik. Di belakang proxy tepercaya
+async function recordLoginFailure(email) {
+  await bumpRateLimit(`login:${email}`, 15 * 60);
+}
+
+async function clearLoginFailures(email) {
+  await db.query('DELETE FROM rate_limits WHERE key = $1', [`login:${email}`]);
+}
+
+// IP klien untuk rate limit publik. Di belakang proxy tepercaya
 // (TRUST_PROXY=1) pakai entri pertama x-forwarded-for.
 
 function clientIp(req) {
@@ -52,21 +59,9 @@ function clientIp(req) {
 // R2: batasi POST /api/izin publik — maks 10 percobaan per menit per IP,
 // supaya kode 6 karakter tidak bisa ditebak berulang (brute force).
 
-function checkIzinRateLimit(req) {
-  const now = Date.now();
+async function checkIzinRateLimit(req) {
   const ip = clientIp(req);
-
-  for (const [key, entry] of izinAttempts) {
-    if (entry.expiresAt <= now) izinAttempts.delete(key);
-  }
-
-  let entry = izinAttempts.get(ip);
-  if (!entry) {
-    entry = { count: 0, expiresAt: now + 60 * 1000 };
-    izinAttempts.set(ip, entry);
-  }
-
-  entry.count += 1;
+  const entry = await bumpRateLimit(`izin:${ip}`, 60);
   if (entry.count > 10) {
     fail(429, 'Terlalu banyak percobaan. Coba lagi nanti.');
   }
@@ -76,25 +71,14 @@ function checkIzinRateLimit(req) {
 // maks 10 per jam per IP. Dipanggil SEBELUM query DB supaya email yang
 // tidak terdaftar pun ikut dibatasi (dan respons tetap ok:true).
 
-function checkResetRateLimit(req, email) {
-  const now = Date.now();
+async function checkResetRateLimit(req, email) {
   const ip = clientIp(req);
 
-  for (const [key, entry] of resetAttempts) {
-    if (entry.expiresAt <= now) resetAttempts.delete(key);
-  }
-
   for (const [key, batas] of [
-    [`email:${email}`, 5],
-    [`ip:${ip}`, 10],
+    [`reset:email:${email}`, 5],
+    [`reset:ip:${ip}`, 10],
   ]) {
-    let entry = resetAttempts.get(key);
-    if (!entry) {
-      entry = { count: 0, expiresAt: now + 60 * 60 * 1000 };
-      resetAttempts.set(key, entry);
-    }
-
-    entry.count += 1;
+    const entry = await bumpRateLimit(key, 60 * 60);
     if (entry.count > batas) {
       fail(429, 'Terlalu banyak permintaan reset. Coba lagi nanti.');
     }
@@ -137,7 +121,7 @@ function publicUser(user) {
 }
 
 module.exports = {
-  loginFailures, resetAttempts, izinAttempts, rateState, recordLoginFailure,
+  rateState, recordLoginFailure, clearLoginFailures,
   clientIp, checkIzinRateLimit, checkResetRateLimit, authenticate, requireRole,
   publicUser,
 };

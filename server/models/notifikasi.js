@@ -8,6 +8,7 @@ async function buatNotifikasi(client, {
   judul,
   pesan,
 }) {
+  if (!userId) return;
   await client.query(
     `INSERT INTO notifikasi
        (user_id, jenis, generus_id, generus_nama, judul, pesan)

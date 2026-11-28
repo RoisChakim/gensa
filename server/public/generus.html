@@ -6,7 +6,8 @@
   <meta name="theme-color" content="#F6F1E9">
   <title>Daftar Generus — GENSA</title>
   <link rel="manifest" href="/manifest.json">
-    <link rel="stylesheet" href="/app.css">
+  <link rel="stylesheet" href="/app.css">
+  <script src="/nav-shell.js"></script>
   <style>
     .startup{max-width:480px;margin:40px auto;padding:20px}
     #view-generus{margin-top:20px}
@@ -606,6 +607,7 @@
 
       if (item.status === 'approved') {
         actions.append(actionButton('Riwayat kelas', '', () => openRiwayat(item)));
+        actions.append(actionButton('Riwayat kehadiran', '', () => openRiwayat(item, true)));
       }
       if (ownsKelompok(item) && item.status === 'approved') {
         actions.append(actionButton('Unggah foto', '', () => unggahFoto(item)));
@@ -987,43 +989,65 @@ let notifBannerSibuk = false;
     }
 
     // Riwayat kelas (M8, Sesi 13A).
-    async function openRiwayat(item) {
+    let riwayatRequest = 0;
+    async function openRiwayat(item, kehadiran = false) {
       if (busy || loading || !loaded) return;
+      const request = ++riwayatRequest;
       const modal = $('riwayatModal');
       const body = $('riwayatBody');
       const title = $('riwayatTitle');
       title.textContent = 'Riwayat Kelas — ' + (item.nama || '');
       body.replaceChildren(element('p', 'empty', 'Memuat riwayat kelas…'));
+      if (kehadiran) {
+        title.textContent = 'Riwayat Kehadiran — ' + (item.nama || '');
+        body.replaceChildren(element('p', 'empty', 'Memuat catatan kehadiran…'));
+      }
       previousFocus = document.activeElement;
       closeMenu();
       $('appView').inert = true;
       modal.hidden = false;
       modal.classList.add('open');
+      $('riwayatCloseBtn').focus();
       try {
-        const data = await api('/api/generus/' + item.id + '/riwayat-kelas');
+        const data = await api('/api/generus/' + item.id + (kehadiran ? '/riwayat-kehadiran' : '/riwayat-kelas'));
+        if (request !== riwayatRequest) return;
         const list = Array.isArray(data.riwayat) ? data.riwayat : [];
         if (!list.length) {
-          body.replaceChildren(element('p', 'empty', 'Belum ada perubahan kelas.'));
+          body.replaceChildren(element('p', 'empty', kehadiran ? 'Belum ada catatan kehadiran.' : 'Belum ada perubahan kelas.'));
           return;
         }
         const fragment = document.createDocumentFragment();
+        if (kehadiran) {
+          const counts = { hadir: 0, izin: 0, sakit: 0, alfa: 0 };
+          for (const entry of list) {
+            if (Object.hasOwn(counts, entry.status)) counts[entry.status] += 1;
+          }
+          const persen = Math.round((counts.hadir / list.length) * 100);
+          fragment.append(element(
+            'p',
+            'meta',
+            'Ringkasan: Hadir ' + counts.hadir + ' · Izin ' + counts.izin + ' · Sakit ' + counts.sakit + ' · Alfa ' + counts.alfa + ' (' + persen + '% hadir dari ' + list.length + ' pertemuan).'
+          ));
+        }
         for (const entry of list) {
           const row = element('div', 'jadwal-item');
           const left = document.createElement('div');
           left.append(
-            element('div', 't', (entry.kelas_lama || '—') + ' → ' + entry.kelas_baru),
-            element('div', 'm', formatBirthDate(entry.created_at) + ' · oleh ' + (entry.diubah_oleh_nama || '—'))
+            element('div', 't', kehadiran ? formatBirthDate(entry.tanggal) + ' · ' + entry.tingkat : (entry.kelas_lama || '—') + ' → ' + entry.kelas_baru),
+            element('div', 'm', kehadiran ? ({ hadir: 'Hadir', izin: 'Izin', sakit: 'Sakit', alfa: 'Alfa' }[entry.status] || entry.status) : formatBirthDate(entry.created_at) + ' · oleh ' + (entry.diubah_oleh_nama || '—'))
           );
           row.append(left);
           fragment.append(row);
         }
         body.replaceChildren(fragment);
       } catch (error) {
+        if (request !== riwayatRequest) return;
         body.replaceChildren(element('p', 'empty', error.message));
       }
     }
 
     function closeRiwayat() {
+      riwayatRequest++;
       const modal = $('riwayatModal');
       modal.classList.remove('open');
       modal.hidden = true;
@@ -1152,6 +1176,10 @@ let notifBannerSibuk = false;
     $('addBtn').addEventListener('click', () => openForm());
     $('cancelBtn').addEventListener('click', () => closeForm());
     $('riwayatCloseBtn').addEventListener('click', () => closeRiwayat());
+    $('riwayatModal').addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') { event.preventDefault(); closeRiwayat(); }
+      if (event.key === 'Tab') { event.preventDefault(); $('riwayatCloseBtn').focus(); }
+    });
     $('riwayatModal').addEventListener('click', (event) => {
       if (event.target === $('riwayatModal')) closeRiwayat();
     });

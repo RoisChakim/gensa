@@ -357,24 +357,24 @@ async function main() {
       assert.equal(result.response.status, 404);
     });
 
-    await check('POST /api/kelompok tidak tersedia: 404', async () => {
+    await check('Daerah tidak boleh membuat kelompok: 403', async () => {
       const result = await request(
         'POST',
         '/api/kelompok',
         {},
         daerahCookie
       );
-      assert.equal(result.response.status, 404);
+      assert.equal(result.response.status, 403);
     });
 
-    await check('POST /api/desa tidak tersedia: 404', async () => {
+    await check('Daerah tidak boleh membuat desa: 403', async () => {
       const result = await request(
         'POST',
         '/api/desa',
         {},
         daerahCookie
       );
-      assert.equal(result.response.status, 404);
+      assert.equal(result.response.status, 403);
     });
 
     await check('Daerah boleh membuat pertemuan daerah untuk besok: 201', async () => {
