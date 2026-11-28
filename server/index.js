@@ -18,6 +18,10 @@ if (require.main === module) {
   });
 }
 
-module.exports = (req, res) => {
-  handle(req, res).catch((error) => sendError(res, error));
+module.exports = async (req, res) => {
+  try {
+    await handle(req, res);
+  } catch (error) {
+    sendError(res, error);
+  }
 };

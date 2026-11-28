@@ -77,6 +77,31 @@ async function readJson(req) {
     fail(413, 'Ukuran permintaan terlalu besar.');
   }
 
+  // Runtime serverless (mis. Vercel) dapat mengurai req.body lebih dulu
+  // sehingga stream req sudah habis.
+  if (req.body !== undefined) {
+    let parsed = req.body;
+    if (Buffer.isBuffer(parsed)) {
+      if (parsed.length > MAX_BODY) fail(413, 'Ukuran permintaan terlalu besar.');
+      try {
+        parsed = JSON.parse(parsed.toString('utf8'));
+      } catch {
+        fail(400, 'JSON tidak valid.');
+      }
+    } else if (typeof parsed === 'string') {
+      if (Buffer.byteLength(parsed, 'utf8') > MAX_BODY) fail(413, 'Ukuran permintaan terlalu besar.');
+      try {
+        parsed = JSON.parse(parsed);
+      } catch {
+        fail(400, 'JSON tidak valid.');
+      }
+    }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      fail(400, 'Isi permintaan tidak valid.');
+    }
+    return parsed;
+  }
+
   let size = 0;
   const chunks = [];
 
@@ -171,9 +196,12 @@ function checkOrigin(req) {
   }
 
   const protocol = requestProtocol(req);
+  const expectedHost = TRUST_PROXY
+    ? (req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim()
+    : req.headers.host;
   if (
     parsed.protocol !== protocol ||
-    parsed.host !== req.headers.host ||
+    parsed.host !== expectedHost ||
     parsed.username ||
     parsed.password
   ) {

@@ -168,7 +168,11 @@
           showMessage(
             response.status === 429
               ? 'Terlalu banyak percobaan. Coba lagi nanti.'
-              : 'Email atau password salah.',
+              : response.status === 401
+                ? 'Email atau password salah.'
+                : (typeof result.error === 'string' && result.error)
+                  ? result.error
+                  : `Gagal masuk (HTTP ${response.status}). Periksa konfigurasi server.`,
             true
           );
           return;

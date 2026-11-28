@@ -45,7 +45,7 @@ const MAX_BODY = 100 * 1024;
 // tepercaya (mis. Vercel): TLS berakhir di edge, jadi req.socket.encrypted
 // selalu false dan protokol asli dibaca dari x-forwarded-proto.
 // JANGAN diaktifkan bila server diakses langsung (lokal).
-const TRUST_PROXY = process.env.TRUST_PROXY === '1';
+const TRUST_PROXY = process.env.TRUST_PROXY === '1' || process.env.VERCEL === '1';
 // Basis URL publik untuk tautan reset password (mis.
 // https://gensa.vercel.app). Bila kosong, pakai alamat lokal seperti dulu.
 const APP_URL = (process.env.APP_URL || '').replace(/\/+$/, '');
