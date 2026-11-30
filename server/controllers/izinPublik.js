@@ -4,12 +4,13 @@ const db = require('../db');
 const { fail, sendJson } = require('../middleware/errors');
 const { requiredString, positiveId } = require('../middleware/validate');
 const { readJson } = require('../middleware/http');
-const { checkIzinRateLimit } = require('../middleware/auth');
+const { checkIzinRateLimit, checkIzinLoadRateLimit } = require('../middleware/auth');
 const { pertemuanDariToken } = require('../models/izin');
 const { normalisasiPertemuan, generusInScope } = require('../models/scope');
 const { MANUAL_ALPHABET } = require('../config');
 
 async function muatIzinPublik(req, res, url) {
+  await checkIzinLoadRateLimit(req);
   res.setHeader('Cache-Control', 'no-store');
 
   const token = url.searchParams.get('t');
@@ -143,7 +144,7 @@ async function kirimIzin(req, res, url) {
     }
 
     const hasilGenerus = await client.query(
-      `SELECT id
+      `SELECT id, kelompok_id
        FROM generus
        WHERE status = 'approved'
          AND (qr_token = $1 OR kode_manual = $2)`,
@@ -152,7 +153,11 @@ async function kirimIzin(req, res, url) {
 
     const generus = hasilGenerus.rows[0];
 
-    if (!generus || generus.id !== generusId) {
+    if (
+      !generus ||
+      generus.id !== generusId ||
+      (sumber.mode === 'kelompok' && generus.kelompok_id !== sumber.kelompok.id)
+    ) {
       fail(404, 'Kode tidak ditemukan.');
     }
 
@@ -214,7 +219,8 @@ async function verifikasiKodeIzin(req, res, url) {
     fail(404, 'Tautan izin tidak ditemukan.');
   }
 
-  const { pertemuan } = await pertemuanDariToken(token.toLowerCase());
+  const sumber = await pertemuanDariToken(token.toLowerCase());
+  const { pertemuan } = sumber;
 
   if (pertemuan.selesai_pada !== null) {
     fail(409, 'Kegiatan sudah selesai.');
@@ -247,7 +253,7 @@ async function verifikasiKodeIzin(req, res, url) {
   }
 
   const hasilGenerus = await db.query(
-    `SELECT id, nama, kelas_sekolah
+    `SELECT id, kelompok_id, nama, kelas_sekolah
      FROM generus
      WHERE status = 'approved'
        AND (qr_token = $1 OR kode_manual = $2)`,
@@ -256,7 +262,10 @@ async function verifikasiKodeIzin(req, res, url) {
 
   const generus = hasilGenerus.rows[0];
 
-  if (!generus) {
+  if (
+    !generus ||
+    (sumber.mode === 'kelompok' && generus.kelompok_id !== sumber.kelompok.id)
+  ) {
     fail(404, 'Kode tidak ditemukan.');
   }
 

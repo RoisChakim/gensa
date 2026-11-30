@@ -5,7 +5,10 @@ const db = require('../db');
 const { HttpError, fail, sendJson } = require('../middleware/errors');
 const { requiredString, positiveId, optionalId, validPertemuanDate, validPengingatJam } = require('../middleware/validate');
 const { readJson } = require('../middleware/http');
-const { normalisasiPertemuan, pertemuanScopeWhere, canManagePertemuan, generusInScope } = require('../models/scope');
+const {
+  normalisasiPertemuan, pertemuanScopeWhere, canManagePertemuan,
+  generusInScope, generusScopeWhere,
+} = require('../models/scope');
 const { JENJANG, TINGKAT_PERTEMUAN, STATUS_ABSENSI, MANUAL_ALPHABET } = require('../config');
 
 async function createPertemuan(req, res, auth) {
@@ -263,15 +266,17 @@ async function listAbsensi(res, auth, id, url) {
 
   if (pertemuan.rowCount !== 1) fail(404, 'Pertemuan tidak ditemukan.');
 
+  const generusScope = generusScopeWhere(auth);
   const result = await db.query(
     `SELECT a.id, a.pertemuan_id, a.generus_id, a.status, a.dicatat_oleh,
             a.koreksi_count, a.created_at, a.updated_at,
             g.nama, g.kelas_sekolah, g.jenjang
      FROM absensi a
      JOIN generus g ON g.id = a.generus_id
-     WHERE a.pertemuan_id = $1
+     JOIN kelompok k ON k.id = g.kelompok_id
+     WHERE ${generusScope.sql} AND a.pertemuan_id = $4
      ORDER BY g.nama, g.id`,
-    [id]
+    [...generusScope.values, id]
   );
 
   sendJson(res, 200, { absensi: result.rows });

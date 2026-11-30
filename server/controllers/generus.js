@@ -769,6 +769,8 @@ async function getFoto(res, auth, id) {
     'Content-Length': foto.length,
     'Cache-Control': 'no-store',
     'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Referrer-Policy': 'no-referrer',
   });
   res.end(foto);
 }
@@ -803,6 +805,9 @@ async function qrSvg(req, res, auth, id) {
     'Content-Length': Buffer.byteLength(svg),
     'Cache-Control': 'no-store',
     'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Content-Security-Policy': "default-src 'none'; sandbox",
+    'Referrer-Policy': 'no-referrer',
   });
   res.end(svg);
 }

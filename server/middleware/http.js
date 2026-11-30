@@ -12,6 +12,13 @@ async function readFotoBody(req) {
     fail(413, 'Foto maksimal 2 MB.');
   }
 
+  if (Buffer.isBuffer(req.body)) {
+    if (req.body.length > MAX_FOTO_BYTES) {
+      fail(413, 'Foto maksimal 2 MB.');
+    }
+    return req.body;
+  }
+
   return new Promise((resolve, reject) => {
     const chunks = [];
     let size = 0;
@@ -185,12 +192,19 @@ function requestSecure(req) {
 }
 
 function checkOrigin(req) {
+  const secFetchSite = (req.headers['sec-fetch-site'] || '').trim().toLowerCase();
+  if (secFetchSite === 'cross-site') {
+    fail(403, 'Asal permintaan tidak diizinkan.');
+  }
+
   const origin = req.headers.origin;
-  if (!origin) return;
+  const referer = req.headers.referer;
+  const source = origin || referer;
+  if (!source) return;
 
   let parsed;
   try {
-    parsed = new URL(origin);
+    parsed = new URL(source);
   } catch {
     fail(403, 'Asal permintaan tidak diizinkan.');
   }

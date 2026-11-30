@@ -55,6 +55,9 @@ async function createKategoriMateri(req, res, auth) {
     fail(403, 'Hanya Admin yang dapat mengelola kategori materi.');
   }
   const body = await readMateriBody(req);
+  if (Object.keys(body).some((key) => !['nama', 'tipe_nilai', 'urutan'].includes(key))) {
+    fail(400, 'Ada field yang tidak diizinkan.');
+  }
   const nama = requiredString(body.nama, 'Nama kategori', 100);
   const tipeNilai = parseTipeNilai(body.tipe_nilai ?? 'bisa_tidak', true);
   const urutanInput = parseUrutan(body.urutan);
@@ -119,6 +122,9 @@ async function updateKategoriMateri(req, res, auth, rawId) {
   }
   const id = materiPositiveId(rawId, 'ID kategori');
   const body = await readMateriBody(req);
+  if (Object.keys(body).some((key) => !['nama', 'tipe_nilai', 'urutan'].includes(key))) {
+    fail(400, 'Ada field yang tidak diizinkan.');
+  }
 
   const hasNama = Object.hasOwn(body, 'nama');
   const hasTipe = Object.hasOwn(body, 'tipe_nilai');

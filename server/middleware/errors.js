@@ -18,6 +18,8 @@ function sendJson(res, status, data, extraHeaders = {}) {
     'Content-Length': Buffer.byteLength(body),
     'Cache-Control': 'no-store',
     'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Referrer-Policy': 'no-referrer',
     ...extraHeaders,
   });
   res.end(body);

@@ -174,6 +174,9 @@ async function unduhLaporan(req, res, auth, url) {
           `attachment; filename="laporan-kehadiran-${dari}_sd_${sampai}.xlsx"`,
         'Content-Length': buffer.length,
         'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff',
+        'X-Frame-Options': 'DENY',
+        'Referrer-Policy': 'no-referrer',
       });
       res.end(buffer);
       return;
@@ -188,6 +191,9 @@ async function unduhLaporan(req, res, auth, url) {
         `attachment; filename="laporan-kehadiran-${dari}_sd_${sampai}.docx"`,
       'Content-Length': buffer.length,
       'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+      'X-Frame-Options': 'DENY',
+      'Referrer-Policy': 'no-referrer',
     });
     res.end(buffer);
     return;
@@ -203,6 +209,9 @@ async function unduhNilai(req, res, auth, url) {
     'Content-Disposition': 'attachment; filename="rekap-nilai.xlsx"',
     'Content-Length': buffer.length,
     'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Referrer-Policy': 'no-referrer',
   });
   res.end(buffer);
   return;

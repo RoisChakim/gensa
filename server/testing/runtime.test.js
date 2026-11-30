@@ -102,3 +102,33 @@ test('Service worker avoids caching root redirect and checks redirected response
   assert.match(sw, /!response\.redirected/);
   assert.match(sw, /!cached\.redirected/);
 });
+test('Excel exports neutralize spreadsheet formula injection', async () => {
+  process.env.DATABASE_URL ||= 'postgresql://127.0.0.1/gensa_test';
+  process.env.SESSION_SECRET ||= '0123456789abcdef0123456789abcdef';
+  const Excel = require('exceljs');
+  const { buatLaporanExcel, buatNilaiExcel } = require('../models/laporan');
+
+  const laporanBuf = await buatLaporanExcel({
+    periode: { dari: '2026-11-01', sampai: '2026-11-30' },
+    wilayah: 'Daerah',
+    rekap: [{ kelompok: '+Kelompok', desa: '@Desa', generus: 1, pertemuan: 1, rata_persen: null }],
+    rincian: [{ nama: '=HYPERLINK("http://evil.test","Klik")', kelompok: '+Kelompok', kelas_sekolah: '-Kelas', jenjang: 'caberawit', hadir: 1, izin: 0, alfa: 0, wajib: 1, persen: 100 }],
+  });
+  const wb1 = new Excel.Workbook();
+  await wb1.xlsx.load(laporanBuf);
+  assert.equal(wb1.getWorksheet('Rekap').getCell('A5').value, "'+Kelompok");
+  assert.equal(wb1.getWorksheet('Rekap').getCell('B5').value, "'@Desa");
+  assert.equal(wb1.getWorksheet('Rekap').getCell('E5').value, '-');
+  assert.equal(wb1.getWorksheet('Rincian').getCell('A2').value, "'=HYPERLINK(\"http://evil.test\",\"Klik\")");
+  assert.equal(wb1.getWorksheet('Rincian').getCell('C2').value, "'-Kelas");
+
+  const nilaiBuf = await buatNilaiExcel({
+    hasil: [{ generus_id: 1, nama: '=1+1', kelompok: 'Aman', kelas_sekolah: '1', jenjang: 'caberawit', hafal: 1, total_hafalan: 1, persen: 100 }],
+    tugas: [{ id: 10, judul: '@SUM(A1:A9)', kategori: 'doa_surat' }],
+    penilaian: [{ generus_id: 1, tugas_id: 10, nilai: 'hafal' }],
+  });
+  const wb2 = new Excel.Workbook();
+  await wb2.xlsx.load(nilaiBuf);
+  assert.equal(wb2.getWorksheet('Hasil').getCell('A2').value, "'=1+1");
+  assert.equal(wb2.getWorksheet('Penilaian').getCell('B2').value, "'@SUM(A1:A9)");
+});

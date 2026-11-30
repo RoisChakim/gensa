@@ -48,12 +48,74 @@ async function clearLoginFailures(email) {
 
 function clientIp(req) {
   if (TRUST_PROXY) {
+    if (process.env.VERCEL === '1') {
+      const vercelIp = req.headers['x-vercel-forwarded-for'];
+      if (typeof vercelIp === 'string' && vercelIp.trim() !== '') {
+        return vercelIp.split(',')[0].trim();
+      }
+    }
+    const realIp = req.headers['x-real-ip'];
+    if (typeof realIp === 'string' && realIp.trim() !== '') {
+      return realIp.trim();
+    }
     const forwarded = req.headers['x-forwarded-for'];
     if (typeof forwarded === 'string' && forwarded.trim() !== '') {
       return forwarded.split(',')[0].trim();
     }
   }
   return req.socket.remoteAddress || 'unknown';
+}
+
+async function loginIpRateState(req) {
+  const ip = clientIp(req);
+  const result = await db.query(
+    `SELECT count, expires_at
+     FROM rate_limits
+     WHERE key = $1 AND expires_at > now()`,
+    [`login:ip:${ip}`]
+  );
+  return result.rows[0] || null;
+}
+
+async function recordLoginIpFailure(req) {
+  const ip = clientIp(req);
+  await bumpRateLimit(`login:ip:${ip}`, 15 * 60);
+}
+
+async function checkIzinLoadRateLimit(req) {
+  const ip = clientIp(req);
+  const entry = await bumpRateLimit(`izin-load:${ip}`, 60);
+  if (entry.count > 60) {
+    fail(429, 'Terlalu banyak percobaan. Coba lagi nanti.');
+  }
+}
+
+async function checkResetConfirmRateLimit(req) {
+  const ip = clientIp(req);
+  const entry = await bumpRateLimit(`reset-confirm:${ip}`, 15 * 60);
+  if (entry.count > 15) {
+    fail(429, 'Terlalu banyak percobaan reset. Coba lagi nanti.');
+  }
+}
+
+async function checkChangePasswordRateLimit(userId) {
+  const result = await db.query(
+    `SELECT count
+     FROM rate_limits
+     WHERE key = $1 AND expires_at > now()`,
+    [`chpass:${userId}`]
+  );
+  if (result.rows[0] && result.rows[0].count >= 10) {
+    fail(429, 'Terlalu banyak percobaan ganti password. Coba lagi nanti.');
+  }
+}
+
+async function recordChangePasswordFailure(userId) {
+  await bumpRateLimit(`chpass:${userId}`, 15 * 60);
+}
+
+async function clearChangePasswordFailures(userId) {
+  await db.query('DELETE FROM rate_limits WHERE key = $1', [`chpass:${userId}`]);
 }
 
 // R2: batasi POST /api/izin publik — maks 10 percobaan per menit per IP,
@@ -122,6 +184,9 @@ function publicUser(user) {
 
 module.exports = {
   rateState, recordLoginFailure, clearLoginFailures,
-  clientIp, checkIzinRateLimit, checkResetRateLimit, authenticate, requireRole,
-  publicUser,
+  loginIpRateState, recordLoginIpFailure,
+  clientIp, checkIzinRateLimit, checkIzinLoadRateLimit,
+  checkResetRateLimit, checkResetConfirmRateLimit,
+  checkChangePasswordRateLimit, recordChangePasswordFailure, clearChangePasswordFailures,
+  authenticate, requireRole, publicUser,
 };

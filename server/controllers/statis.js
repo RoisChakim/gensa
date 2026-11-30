@@ -3,6 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { fail } = require('../middleware/errors');
+const { requestSecure } = require('../middleware/http');
 const { PUBLIC_DIR } = require('../config');
 
 async function serveStatic(req, res, pathname) {
@@ -66,8 +67,13 @@ async function serveStatic(req, res, pathname) {
     'Content-Type': contentTypes[extension],
     'Content-Length': content.length,
     'X-Content-Type-Options': 'nosniff',
-    'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+    'X-Frame-Options': 'DENY',
+    'Permissions-Policy': 'camera=(self), microphone=(), geolocation=()',
+    'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
     'Referrer-Policy': 'no-referrer',
+    ...(requestSecure(req)
+      ? { 'Strict-Transport-Security': 'max-age=31536000; includeSubDomains' }
+      : {}),
   });
   res.end(content);
 }

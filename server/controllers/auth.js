@@ -7,7 +7,13 @@ const db = require('../db');
 const { fail, sendJson } = require('../middleware/errors');
 const { normalizedEmail, passwordValue, positiveId, optionalId, requiredString } = require('../middleware/validate');
 const { readJson, randomString, sessionCookie, requestSecure, requestProtocol } = require('../middleware/http');
-const { rateState, recordLoginFailure, clearLoginFailures, checkResetRateLimit, requireRole } = require('../middleware/auth');
+const {
+  rateState, recordLoginFailure, clearLoginFailures,
+  loginIpRateState, recordLoginIpFailure,
+  checkResetRateLimit, checkResetConfirmRateLimit,
+  checkChangePasswordRateLimit, recordChangePasswordFailure, clearChangePasswordFailures,
+  requireRole,
+} = require('../middleware/auth');
 const {
   PORT, SESSION_SECRET, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET,
   GOOGLE_REDIRECT_URI, SESSION_SECONDS, RESET_SECONDS, APP_URL,
@@ -15,13 +21,19 @@ const {
   SMTP_TERKONFIGURASI, ROLES, PASSWORD_ALPHABET,
 } = require('../config');
 
+// Hash dummy untuk menyamakan waktu respons login saat email tidak terdaftar.
+const DUMMY_BCRYPT_HASH = '$2b$12$C6UzMDM.H6dfI/f/IKxGhu5f5u2xQ1bP6j3q4k9Y4f9Y4f9Y4f9Yu';
+
 async function login(req, res) {
   const body = await readJson(req);
   const email = normalizedEmail(body.email);
   const password = passwordValue(body.password, 'Password');
-  const state = await rateState(email);
+  const [state, ipState] = await Promise.all([
+    rateState(email),
+    loginIpRateState(req),
+  ]);
 
-  if (state && state.count >= 5) {
+  if ((state && state.count >= 5) || (ipState && ipState.count >= 25)) {
     fail(429, 'Terlalu banyak percobaan. Coba lagi nanti.');
   }
 
@@ -34,16 +46,22 @@ async function login(req, res) {
   );
 
   const user = result.rows[0];
-  const valid = user && user.active && await bcrypt.compare(password, user.password_hash);
+  const hashToCheck = user && user.active ? user.password_hash : DUMMY_BCRYPT_HASH;
+  const matched = await bcrypt.compare(password, hashToCheck);
+  const valid = Boolean(user && user.active && matched);
 
   if (!valid) {
-    await recordLoginFailure(email);
+    await Promise.all([
+      recordLoginFailure(email),
+      recordLoginIpFailure(req),
+    ]);
     fail(401, 'Email atau password salah.');
   }
 
   await clearLoginFailures(email);
 
   const token = crypto.randomBytes(32).toString('hex');
+  await db.query('DELETE FROM sessions WHERE expires_at <= now()');
   await db.query(
     `INSERT INTO sessions (token, user_id, expires_at)
      VALUES ($1, $2, now() + ($3 * interval '1 second'))`,
@@ -179,11 +197,13 @@ async function deleteUser(res, auth, id) {
 }
 
 async function changePassword(req, res, auth) {
+  await checkChangePasswordRateLimit(auth.user.id);
   const body = await readJson(req);
   const oldPassword = passwordValue(body.old_password, 'Password lama');
   const newPassword = passwordValue(body.new_password, 'Password baru', 8);
 
   const client = await db.getClient();
+  let wrongOld = false;
   try {
     await client.query('BEGIN');
 
@@ -196,6 +216,7 @@ async function changePassword(req, res, auth) {
       result.rowCount !== 1 ||
       !(await bcrypt.compare(oldPassword, result.rows[0].password_hash))
     ) {
+      wrongOld = true;
       fail(400, 'Password lama salah.');
     }
 
@@ -213,11 +234,13 @@ async function changePassword(req, res, auth) {
     await client.query('COMMIT');
   } catch (error) {
     await client.query('ROLLBACK');
+    if (wrongOld) await recordChangePasswordFailure(auth.user.id);
     throw error;
   } finally {
     client.release();
   }
 
+  await clearChangePasswordFailures(auth.user.id);
   sendJson(res, 200, { ok: true });
 }
 
@@ -487,6 +510,7 @@ function parseResetToken(value) {
 }
 
 async function confirmReset(req, res) {
+  await checkResetConfirmRateLimit(req);
   const body = await readJson(req);
   const payload = parseResetToken(body.token);
   const newPassword = passwordValue(body.new_password, 'Password baru', 8);
@@ -500,10 +524,16 @@ async function confirmReset(req, res) {
       [payload.id]
     );
 
-    if (
-      result.rowCount !== 1 ||
-      payload.fingerprint !== passwordFingerprint(result.rows[0].password_hash)
-    ) {
+    let fingerprintMatch = false;
+    if (result.rowCount === 1) {
+      const expectedFp = Buffer.from(passwordFingerprint(result.rows[0].password_hash), 'utf8');
+      const receivedFp = Buffer.from(payload.fingerprint, 'utf8');
+      fingerprintMatch =
+        receivedFp.length === expectedFp.length &&
+        crypto.timingSafeEqual(receivedFp, expectedFp);
+    }
+
+    if (!fingerprintMatch) {
       fail(400, 'Token reset tidak valid atau sudah kedaluwarsa.');
     }
 

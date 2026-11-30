@@ -312,6 +312,13 @@ async function buatLaporanWord(laporan) {
   return Packer.toBuffer(document);
 }
 
+// Cegah Excel Formula Injection (sel teks yang diawali =, +, -, @, tab, CR).
+function safeExcelCell(value) {
+  if (typeof value !== 'string') return value;
+  if (value === '-') return value;
+  return /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+}
+
 async function buatLaporanExcel(laporan) {
   const ExcelJS = require('exceljs');
   const workbook = new ExcelJS.Workbook();
@@ -351,8 +358,8 @@ async function buatLaporanExcel(laporan) {
 
   for (const row of laporan.rekap) {
     rekap.addRow([
-      row.kelompok,
-      row.desa,
+      safeExcelCell(row.kelompok),
+      safeExcelCell(row.desa),
       row.generus,
       row.pertemuan,
       row.rata_persen ?? '-',
@@ -386,10 +393,10 @@ async function buatLaporanExcel(laporan) {
 
     for (const row of laporan.rincian) {
       rincian.addRow([
-        row.nama,
-        row.kelompok,
-        row.kelas_sekolah,
-        labelJenjang[row.jenjang] ?? row.jenjang ?? '-',
+        safeExcelCell(row.nama),
+        safeExcelCell(row.kelompok),
+        safeExcelCell(row.kelas_sekolah),
+        safeExcelCell(labelJenjang[row.jenjang] ?? row.jenjang ?? '-'),
         row.hadir,
         row.izin,
         row.alfa,
@@ -434,10 +441,10 @@ async function buatNilaiExcel(data) {
 
   for (const row of data.hasil) {
     hasil.addRow([
-      row.nama,
-      row.kelompok,
-      row.kelas_sekolah,
-      labelJenjang[row.jenjang] ?? row.jenjang ?? '-',
+      safeExcelCell(row.nama),
+      safeExcelCell(row.kelompok),
+      safeExcelCell(row.kelas_sekolah),
+      safeExcelCell(labelJenjang[row.jenjang] ?? row.jenjang ?? '-'),
       row.hafal,
       row.total_hafalan,
       row.persen ?? '-',
@@ -468,10 +475,10 @@ async function buatNilaiExcel(data) {
   for (const row of data.penilaian) {
     const tugas = tugasById.get(String(row.tugas_id));
     penilaian.addRow([
-      namaGenerus.get(String(row.generus_id)) ?? '-',
-      tugas?.judul ?? '-',
-      tugas?.kategori ?? '-',
-      row.nilai,
+      safeExcelCell(namaGenerus.get(String(row.generus_id)) ?? '-'),
+      safeExcelCell(tugas?.judul ?? '-'),
+      safeExcelCell(tugas?.kategori ?? '-'),
+      safeExcelCell(row.nilai),
     ]);
   }
 
