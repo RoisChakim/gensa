@@ -4,7 +4,243 @@ const db = require('../db');
 const { fail, sendJson } = require('../middleware/errors');
 const { requiredString, materiPositiveId, parseTugasFilters } = require('../middleware/validate');
 const { generusScopeWhere, tugasScopeWhere } = require('../models/scope');
-const { readMateriBody, getMateriTugas, ambilPenilaian } = require('../models/penilaian');
+const {
+  readMateriBody, listKategoriMateriRows, getMateriTugas, ambilPenilaian,
+} = require('../models/penilaian');
+
+const TIPE_NILAI_VALID = ['hafal_belum', 'bisa_tidak'];
+
+function slugifyKategori(nama) {
+  const base = nama
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 48);
+  return base || 'kategori';
+}
+
+function parseTipeNilai(value, required) {
+  if (value === undefined) {
+    if (required) fail(400, 'Tipe nilai wajib diisi.');
+    return undefined;
+  }
+  if (!TIPE_NILAI_VALID.includes(value)) {
+    fail(400, 'Tipe nilai harus hafal_belum atau bisa_tidak.');
+  }
+  return value;
+}
+
+function parseUrutan(value) {
+  if (value === undefined || value === null || value === '') return undefined;
+  const parsed = typeof value === 'string' && /^\d+$/.test(value.trim())
+    ? Number(value.trim())
+    : value;
+  if (!Number.isInteger(parsed) || parsed < 0 || parsed > 9999) {
+    fail(400, 'Urutan harus berupa bilangan bulat 0–9999.');
+  }
+  return parsed;
+}
+
+async function listKategoriMateri(res, auth) {
+  if (!['admin', 'daerah', 'desa', 'kelompok'].includes(auth.user.role)) {
+    fail(403, 'Anda tidak memiliki akses.');
+  }
+  const kategori = await listKategoriMateriRows(db);
+  res.setHeader('Cache-Control', 'no-store');
+  sendJson(res, 200, { kategori });
+}
+
+async function createKategoriMateri(req, res, auth) {
+  if (auth.user.role !== 'admin') {
+    fail(403, 'Hanya Admin yang dapat mengelola kategori materi.');
+  }
+  const body = await readMateriBody(req);
+  const nama = requiredString(body.nama, 'Nama kategori', 100);
+  const tipeNilai = parseTipeNilai(body.tipe_nilai ?? 'bisa_tidak', true);
+  const urutanInput = parseUrutan(body.urutan);
+
+  const client = await db.getClient();
+  let kategori;
+  try {
+    await client.query('BEGIN');
+
+    const dup = await client.query(
+      'SELECT id FROM kategori_materi WHERE lower(btrim(nama)) = lower(btrim($1)) LIMIT 1',
+      [nama]
+    );
+    if (dup.rows.length) {
+      fail(409, 'Nama kategori sudah digunakan.');
+    }
+
+    let urutan = urutanInput;
+    if (urutan === undefined) {
+      const maxRes = await client.query(
+        'SELECT COALESCE(MAX(urutan), 0)::integer + 1 AS next_urutan FROM kategori_materi'
+      );
+      urutan = Math.min(9999, maxRes.rows[0].next_urutan);
+    }
+
+    const baseSlug = slugifyKategori(nama);
+    let kode = baseSlug;
+    for (let suffix = 2; suffix <= 1000; suffix += 1) {
+      const exists = await client.query(
+        'SELECT 1 FROM kategori_materi WHERE kode = $1 LIMIT 1',
+        [kode]
+      );
+      if (!exists.rows.length) break;
+      kode = `${baseSlug.slice(0, 52)}_${suffix}`;
+    }
+
+    const result = await client.query(
+      `INSERT INTO kategori_materi (kode, nama, tipe_nilai, urutan)
+       VALUES ($1, $2, $3, $4)
+       RETURNING id, kode, nama, tipe_nilai, urutan, created_at, updated_at`,
+      [kode, nama, tipeNilai, urutan]
+    );
+    kategori = result.rows[0];
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    if (error.code === '23505') {
+      fail(409, 'Nama atau kode kategori sudah digunakan.');
+    }
+    throw error;
+  } finally {
+    client.release();
+  }
+
+  res.setHeader('Cache-Control', 'no-store');
+  sendJson(res, 201, { kategori });
+}
+
+async function updateKategoriMateri(req, res, auth, rawId) {
+  if (auth.user.role !== 'admin') {
+    fail(403, 'Hanya Admin yang dapat mengelola kategori materi.');
+  }
+  const id = materiPositiveId(rawId, 'ID kategori');
+  const body = await readMateriBody(req);
+
+  const hasNama = Object.hasOwn(body, 'nama');
+  const hasTipe = Object.hasOwn(body, 'tipe_nilai');
+  const hasUrutan = Object.hasOwn(body, 'urutan');
+
+  if (!hasNama && !hasTipe && !hasUrutan) {
+    fail(400, 'Tidak ada perubahan yang dikirim.');
+  }
+
+  const nama = hasNama ? requiredString(body.nama, 'Nama kategori', 100) : undefined;
+  const tipeNilai = hasTipe ? parseTipeNilai(body.tipe_nilai, true) : undefined;
+  const urutan = hasUrutan ? parseUrutan(body.urutan) : undefined;
+
+  const client = await db.getClient();
+  let kategori;
+  try {
+    await client.query('BEGIN');
+
+    const currentRes = await client.query(
+      'SELECT * FROM kategori_materi WHERE id = $1 FOR UPDATE',
+      [id]
+    );
+    const current = currentRes.rows[0];
+    if (!current) {
+      fail(404, 'Kategori materi tidak ditemukan.');
+    }
+
+    const nextNama = nama !== undefined ? nama : current.nama;
+    const nextTipe = tipeNilai !== undefined ? tipeNilai : current.tipe_nilai;
+    const nextUrutan = urutan !== undefined ? urutan : current.urutan;
+
+    if (nama !== undefined) {
+      const dup = await client.query(
+        'SELECT id FROM kategori_materi WHERE lower(btrim(nama)) = lower(btrim($1)) AND id <> $2 LIMIT 1',
+        [nextNama, id]
+      );
+      if (dup.rows.length) {
+        fail(409, 'Nama kategori sudah digunakan.');
+      }
+    }
+
+    if (nextTipe !== current.tipe_nilai) {
+      const usedScore = await client.query(
+        `SELECT 1
+           FROM penilaian p
+           JOIN tugas t ON t.id = p.tugas_id
+          WHERE t.kategori = $1
+          LIMIT 1`,
+        [current.kode]
+      );
+      if (usedScore.rows.length) {
+        fail(409, 'Tipe nilai tidak bisa diubah karena kategori sudah memiliki penilaian.');
+      }
+    }
+
+    const result = await client.query(
+      `UPDATE kategori_materi
+          SET nama = $1,
+              tipe_nilai = $2,
+              urutan = $3,
+              updated_at = now()
+        WHERE id = $4
+        RETURNING id, kode, nama, tipe_nilai, urutan, created_at, updated_at`,
+      [nextNama, nextTipe, nextUrutan, id]
+    );
+    kategori = result.rows[0];
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    if (error.code === '23505') {
+      fail(409, 'Nama kategori sudah digunakan.');
+    }
+    throw error;
+  } finally {
+    client.release();
+  }
+
+  res.setHeader('Cache-Control', 'no-store');
+  sendJson(res, 200, { kategori });
+}
+
+async function deleteKategoriMateri(res, auth, rawId) {
+  if (auth.user.role !== 'admin') {
+    fail(403, 'Hanya Admin yang dapat mengelola kategori materi.');
+  }
+  const id = materiPositiveId(rawId, 'ID kategori');
+
+  const client = await db.getClient();
+  try {
+    await client.query('BEGIN');
+
+    const currentRes = await client.query(
+      'SELECT * FROM kategori_materi WHERE id = $1 FOR UPDATE',
+      [id]
+    );
+    const current = currentRes.rows[0];
+    if (!current) {
+      fail(404, 'Kategori materi tidak ditemukan.');
+    }
+
+    const usedTugas = await client.query(
+      'SELECT 1 FROM tugas WHERE kategori = $1 LIMIT 1',
+      [current.kode]
+    );
+    if (usedTugas.rows.length) {
+      fail(409, 'Kategori tidak bisa dihapus karena masih dipakai oleh tugas.');
+    }
+
+    await client.query('DELETE FROM kategori_materi WHERE id = $1', [id]);
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    if (error.code === '23503') {
+      fail(409, 'Kategori tidak bisa dihapus karena masih dipakai oleh tugas.');
+    }
+    throw error;
+  } finally {
+    client.release();
+  }
+
+  sendJson(res, 200, { ok: true });
+}
 
 async function createTugas(req, res, auth) {
   const role = auth.user.role;
@@ -15,7 +251,7 @@ async function createTugas(req, res, auth) {
   const body = await readMateriBody(req);
 
   const judul = requiredString(body.judul, 'Judul tugas', 255);
-  if (!['doa_surat', 'makna_pegon', 'praktik_solat'].includes(body.kategori)) {
+  if (typeof body.kategori !== 'string' || !/^[a-z0-9_]{1,60}$/.test(body.kategori)) {
     fail(400, 'Kategori tugas tidak valid.');
   }
 
@@ -44,6 +280,14 @@ async function createTugas(req, res, auth) {
 
   try {
     await client.query('BEGIN');
+
+    const kategoriRes = await client.query(
+      'SELECT kode FROM kategori_materi WHERE kode = $1 FOR KEY SHARE',
+      [body.kategori]
+    );
+    if (!kategoriRes.rows.length) {
+      fail(400, 'Kategori tugas tidak valid.');
+    }
 
     if (kelompokId !== null) {
       const kelompok = await client.query(
@@ -199,8 +443,9 @@ async function savePenilaian(req, res, auth) {
 
     // Kunci bersama mencegah tugas dihapus selama penilaian disimpan.
     const tugasResult = await client.query(
-      `SELECT t.*
+      `SELECT t.*, km.tipe_nilai AS kategori_tipe_nilai
        FROM tugas t
+       LEFT JOIN kategori_materi km ON km.kode = t.kategori
        WHERE (${tugasScope.sql}) AND t.id = $${tugasValues.length}
        FOR SHARE OF t`,
       tugasValues
@@ -213,7 +458,7 @@ async function savePenilaian(req, res, auth) {
     }
 
     const allowedValues =
-      tugas.kategori === 'doa_surat'
+      tugas.kategori_tipe_nilai === 'hafal_belum'
         ? ['hafal', 'belum']
         : ['bisa', 'tidak'];
 
@@ -298,5 +543,6 @@ async function listPenilaian(req, res, auth) {
 }
 
 module.exports = {
+  listKategoriMateri, createKategoriMateri, updateKategoriMateri, deleteKategoriMateri,
   createTugas, listTugas, deleteTugas, savePenilaian, listPenilaian,
 };

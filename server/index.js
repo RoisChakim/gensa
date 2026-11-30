@@ -14,7 +14,7 @@ const server = http.createServer((req, res) => {
 // Vercel), jangan listen — pemanggil yang meneruskan (req, res).
 if (require.main === module) {
   server.listen(PORT, '127.0.0.1', () => {
-    console.log(`Server GENSA berjalan di http://127.0.0.1:${PORT}`);
+    console.log(`Server Generus x Kendel berjalan di http://127.0.0.1:${PORT}`);
   });
 }
 

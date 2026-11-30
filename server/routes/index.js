@@ -67,6 +67,7 @@ const {
   linkIzinKelompok, listIzin, setujuiIzin, tolakIzin, koreksiAbsensi,
 } = require('../controllers/pertemuan');
 const {
+  listKategoriMateri, createKategoriMateri, updateKategoriMateri, deleteKategoriMateri,
   createTugas, listTugas, deleteTugas, savePenilaian, listPenilaian,
 } = require('../controllers/tugas');
 const {
@@ -353,6 +354,28 @@ if (req.method === 'GET' && pathname === '/api/arsip/bulan') {
     await listArsip(res, auth);
     return;
   }
+
+if (req.method === 'GET' && pathname === '/api/kategori-materi') {
+  await listKategoriMateri(res, auth);
+  return;
+}
+
+if (req.method === 'POST' && pathname === '/api/kategori-materi') {
+  await createKategoriMateri(req, res, auth);
+  return;
+}
+
+const kategoriMatch = pathname.match(/^\/api\/kategori-materi\/([1-9]\d*)$/);
+
+if (req.method === 'PATCH' && kategoriMatch) {
+  await updateKategoriMateri(req, res, auth, kategoriMatch[1]);
+  return;
+}
+
+if (req.method === 'DELETE' && kategoriMatch) {
+  await deleteKategoriMateri(res, auth, kategoriMatch[1]);
+  return;
+}
 
 if (req.method === 'POST' && pathname === '/api/tugas') {
   await createTugas(req, res, auth);

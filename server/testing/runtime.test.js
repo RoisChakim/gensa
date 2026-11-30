@@ -60,7 +60,7 @@ test('Jadwal shares only upcoming meetings with safely encoded WhatsApp text', (
   assert.equal(links.length, 1);
   const url = new URL(links[0].href);
   assert.equal(url.origin, 'https://wa.me');
-  assert.equal(url.searchParams.get('text'), 'Jadwal Pengajian GENSA\nTanggal: 28/11/2026\nTingkat: Kelompok\nJenjang: Remaja & <contoh>');
+  assert.equal(url.searchParams.get('text'), 'Jadwal Pengajian Generus x Kendel\nTanggal: 28/11/2026\nTingkat: Kelompok\nJenjang: Remaja & <contoh>');
   assert.equal(links[0].rel, 'noopener noreferrer');
   assert.equal(links[0].target, '_blank');
 });
@@ -84,7 +84,7 @@ test('PWA icons decode at declared sizes', () => {
 test('ExcelJS conditional formatting UUID and export round trip', async () => {
   const Excel = require('exceljs');
   const workbook = new Excel.Workbook();
-  const sheet = workbook.addWorksheet('GENSA');
+  const sheet = workbook.addWorksheet('Generus x Kendel');
   sheet.addRow(['Nama', 'Kehadiran']); sheet.addRow(['Contoh', 80]);
   sheet.addConditionalFormatting({ ref: 'B2', rules: [{ type: 'dataBar', minLength: 0, maxLength: 100, cfvo: [{ type: 'min' }, { type: 'max' }], color: { argb: 'FF5F7A57' } }] });
   const copy = new Excel.Workbook();
@@ -93,8 +93,8 @@ test('ExcelJS conditional formatting UUID and export round trip', async () => {
 });
 test('Nodemailer composes email without sending externally', async () => {
   const transport = require('nodemailer').createTransport({ streamTransport: true, buffer: true });
-  const result = await transport.sendMail({ from: 'gensa@example.test', to: 'wali@example.test', subject: 'Reset password GENSA', text: 'Buka tautan reset.' });
-  assert.match(result.message.toString(), /Subject: Reset password GENSA/);
+  const result = await transport.sendMail({ from: 'generus@example.test', to: 'wali@example.test', subject: 'Reset password Generus x Kendel', text: 'Buka tautan reset.' });
+  assert.match(result.message.toString(), /Subject: Reset password Generus x Kendel/);
 });
 test('Service worker avoids caching root redirect and checks redirected responses', () => {
   const sw = fs.readFileSync(path.join(root, 'public', 'sw.js'), 'utf8');

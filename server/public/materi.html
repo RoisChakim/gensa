@@ -3,7 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Materi &amp; Penilaian — GENSA</title>
+  <title>Materi &amp; Penilaian — Generus x Kendel</title>
+  <link rel="icon" href="/icon-192.png">
   <link rel="manifest" href="/manifest.json"><meta name="theme-color" content="#8A5A33">
   <link rel="stylesheet" href="/app.css">
   <script src="/nav-shell.js"></script>
@@ -15,6 +16,9 @@
     form button:hover:not(:disabled),.score-button:hover:not(:disabled){background:#526A4B}
     .secondary{background:var(--paper);color:var(--brown);border-color:var(--border)}
     .secondary:hover:not(:disabled){background:var(--cream)}
+    .danger-btn{background:#9B3A2E;color:#fff;border-color:#9B3A2E}
+    .danger-btn:hover:not(:disabled){background:#7F2E24}
+    .kategori-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
     small{display:block;margin-top:4px}
     #task-filters{display:flex;gap:12px;flex-wrap:wrap;align-items:end;margin:0 0 14px}
     #task-filters label{font-size:14px}
@@ -26,6 +30,8 @@
     @media (min-width:861px){
       section{padding:24px}
       form{grid-template-columns:minmax(0,2fr) minmax(180px,1fr) auto;align-items:end}
+      #kategori-form{grid-template-columns:minmax(180px,1.2fr) minmax(180px,1.4fr) minmax(160px,1fr);align-items:end}
+      #kategori-form .kategori-actions{grid-column:1 / -1}
     }
   </style>
 </head>
@@ -34,8 +40,8 @@
     <aside class="sidebar" id="sidebar">
       <button class="menu-btn" id="closeMenuBtn" type="button" aria-label="Tutup menu">×</button>
       <div class="brand-row">
-        <div class="brand-logo"><img src="/icon-192.png" alt="Logo GENSA"></div>
-        <div><div class="brand-name" style="font-size:16px">GENSA</div><div class="brand-sub">Platform Manajemen Generus</div></div>
+        <div class="brand-logo"><img src="/icon-192.png" alt="Logo Generus x Kendel"></div>
+        <div><div class="brand-name" style="font-size:15px">Generus x Kendel</div><div class="brand-sub">Platform Manajemen Generus</div></div>
       </div>
       <a class="side-link" href="/dashboard.html"><span class="ic">▦</span> Dashboard</a>
       <a class="side-link" href="/generus.html"><span class="ic">👥</span> Daftar Generus</a>
@@ -66,13 +72,54 @@
     </div>
 
     <header>
-      <a href="/">← Beranda GENSA</a>
+      <a href="/">← Beranda Generus x Kendel</a>
       
       
     </header>
 
     <p id="notice" class="message" role="status" aria-live="polite" hidden></p>
     <p id="error" class="message error" role="alert" hidden></p>
+
+    <section id="kategori-section" aria-labelledby="kategori-heading" hidden>
+      <h2 id="kategori-heading">Kategori Materi</h2>
+      <p class="muted">Pilih kategori untuk mengubah atau menghapus, atau biarkan pada "Tambah kategori baru" untuk membuat kategori baru. Kategori yang masih dipakai tugas tidak bisa dihapus.</p>
+
+      <form id="kategori-form">
+        <label for="kategori-edit-id">
+          Pilih kategori
+          <select id="kategori-edit-id">
+            <option value="">— Tambah kategori baru —</option>
+          </select>
+        </label>
+
+        <label for="kategori-nama">
+          Nama kategori
+          <input
+            id="kategori-nama"
+            name="nama"
+            type="text"
+            maxlength="100"
+            placeholder="Contoh: Tajwid"
+            required
+            autocomplete="off"
+          >
+        </label>
+
+        <label for="kategori-tipe">
+          Tipe penilaian
+          <select id="kategori-tipe" name="tipe_nilai" required>
+            <option value="bisa_tidak">Bisa / Tidak</option>
+            <option value="hafal_belum">Hafal / Belum</option>
+          </select>
+        </label>
+
+        <div class="kategori-actions">
+          <button id="kategori-tambah-btn" type="submit">Tambah</button>
+          <button id="kategori-ubah-btn" type="button" class="secondary" disabled>Ubah</button>
+          <button id="kategori-hapus-btn" type="button" class="danger-btn" disabled>Hapus</button>
+        </div>
+      </form>
+    </section>
 
     <section aria-labelledby="tugas-heading">
       <h2 id="tugas-heading">Tugas</h2>
@@ -161,19 +208,30 @@
   <script>
     'use strict';
 
-    const categories = [
-      ['doa_surat', 'Doa & Surat'],
-      ['makna_pegon', 'Makna Pegon'],
-      ['praktik_solat', 'Praktik Solat'],
+    const DEFAULT_CATEGORIES = [
+      { id: 1, kode: 'doa_surat', nama: 'Doa & Surat', tipe_nilai: 'hafal_belum', urutan: 1 },
+      { id: 2, kode: 'makna_pegon', nama: 'Makna Pegon', tipe_nilai: 'bisa_tidak', urutan: 2 },
+      { id: 3, kode: 'praktik_solat', nama: 'Praktik Solat', tipe_nilai: 'bisa_tidak', urutan: 3 },
     ];
 
-    const categoryNames = new Map(categories);
+    let categories = DEFAULT_CATEGORIES.slice();
+    let categoryNames = new Map(categories.map((c) => [c.kode, c.nama]));
+    let categoryTypes = new Map(categories.map((c) => [c.kode, c.tipe_nilai]));
     const scoreNames = {
       hafal: 'Hafal',
       belum: 'Belum',
       bisa: 'Bisa',
       tidak: 'Tidak',
     };
+
+    const kategoriSection = document.getElementById('kategori-section');
+    const kategoriForm = document.getElementById('kategori-form');
+    const kategoriEditId = document.getElementById('kategori-edit-id');
+    const kategoriNamaInput = document.getElementById('kategori-nama');
+    const kategoriTipeInput = document.getElementById('kategori-tipe');
+    const kategoriTambahBtn = document.getElementById('kategori-tambah-btn');
+    const kategoriUbahBtn = document.getElementById('kategori-ubah-btn');
+    const kategoriHapusBtn = document.getElementById('kategori-hapus-btn');
 
     const taskForm = document.getElementById('task-form');
     const titleInput = document.getElementById('judul');
@@ -183,6 +241,7 @@
     const errorBox = document.getElementById('error');
 
     let currentUser = null;
+    let kategoriData = null;
     let data = { tugas: [], penilaian: [], hasil: [] };
     let busy = false;
 
@@ -235,12 +294,78 @@
       return 'diubah ' + score.diubah_count + 'x';
     }
 
+    function isAdmin() {
+      return Boolean(currentUser && currentUser.role === 'admin');
+    }
+
+    function isHafalanTask(task) {
+      const tipe = task.kategori_tipe_nilai || categoryTypes.get(task.kategori);
+      return tipe === 'hafal_belum';
+    }
+
     function nextScore(task, score) {
-      if (task.kategori === 'doa_surat') {
+      if (isHafalanTask(task)) {
         return score && score.nilai === 'hafal' ? 'belum' : 'hafal';
       }
 
       return score && score.nilai === 'bisa' ? 'tidak' : 'bisa';
+    }
+
+    function syncKategoriFormState() {
+      const selectedId = kategoriEditId.value;
+      const hasSelected = selectedId !== '';
+      kategoriEditId.disabled = busy;
+      kategoriNamaInput.disabled = busy;
+      kategoriTipeInput.disabled = busy;
+      kategoriTambahBtn.disabled = busy || hasSelected;
+      kategoriUbahBtn.disabled = busy || !hasSelected;
+      kategoriHapusBtn.disabled = busy || !hasSelected;
+    }
+
+    function resetKategoriForm() {
+      kategoriEditId.value = '';
+      kategoriNamaInput.value = '';
+      kategoriTipeInput.value = 'bisa_tidak';
+      syncKategoriFormState();
+    }
+
+    function syncCategoriesFromData() {
+      const list = Array.isArray(kategoriData)
+        ? kategoriData
+        : DEFAULT_CATEGORIES;
+      categories = list.slice();
+      categoryNames = new Map(categories.map((c) => [c.kode, c.nama]));
+      categoryTypes = new Map(categories.map((c) => [c.kode, c.tipe_nilai]));
+
+      const prevTaskCat = categoryInput.value;
+      categoryInput.replaceChildren();
+      for (const cat of categories) {
+        const opt = document.createElement('option');
+        opt.value = cat.kode;
+        opt.textContent = cat.nama;
+        categoryInput.append(opt);
+      }
+      if (categories.some((c) => c.kode === prevTaskCat)) {
+        categoryInput.value = prevTaskCat;
+      }
+
+      const prevEditId = kategoriEditId.value;
+      const defaultOpt = document.createElement('option');
+      defaultOpt.value = '';
+      defaultOpt.textContent = '— Tambah kategori baru —';
+      kategoriEditId.replaceChildren(defaultOpt);
+      for (const cat of categories) {
+        const opt = document.createElement('option');
+        opt.value = String(cat.id);
+        const tipeLabel = cat.tipe_nilai === 'hafal_belum' ? 'Hafal / Belum' : 'Bisa / Tidak';
+        opt.textContent = cat.nama + ' (' + tipeLabel + ')';
+        kategoriEditId.append(opt);
+      }
+      if (categories.some((c) => String(c.id) === prevEditId)) {
+        kategoriEditId.value = prevEditId;
+      } else {
+        kategoriEditId.value = '';
+      }
     }
 
     function taskOwner(task) {
@@ -319,10 +444,13 @@
       const root = document.getElementById('task-list');
       root.replaceChildren();
 
+      kategoriSection.hidden = !isAdmin();
+      syncKategoriFormState();
+
       taskForm.hidden = !canWrite();
       titleInput.disabled = busy;
-      categoryInput.disabled = busy;
-      addTaskButton.disabled = busy;
+      categoryInput.disabled = busy || !categories.length;
+      addTaskButton.disabled = busy || !categories.length;
 
       const scopeHint = document.getElementById('task-scope');
       scopeHint.hidden = !canWrite();
@@ -337,11 +465,11 @@
         root.append(element('p', 'Belum ada tugas yang dapat ditampilkan.', 'muted'));
       }
 
-      for (const [category, name] of categories) {
+      for (const cat of categories) {
         const group = element('div');
-        group.append(element('h3', name));
+        group.append(element('h3', cat.nama));
 
-        const tasks = data.tugas.filter((task) => task.kategori === category);
+        const tasks = data.tugas.filter((task) => task.kategori === cat.kode);
 
         if (!tasks.length) {
           group.append(element('p', 'Belum ada tugas dalam kategori ini.', 'muted'));
@@ -437,7 +565,7 @@
 
       data.tugas.forEach((task, index) => {
         taskHeaders[index + 1].append(
-          element('small', categoryNames.get(task.kategori)),
+          element('small', task.kategori_nama || categoryNames.get(task.kategori) || task.kategori),
           element('small', taskOwner(task))
         );
       });
@@ -557,7 +685,7 @@
 
       const warning = document.getElementById('hafalan-warning');
       warning.hidden =
-        data.tugas.some((task) => task.kategori === 'doa_surat') &&
+        data.tugas.some((task) => isHafalanTask(task)) &&
         !data.hasil.some((generus) => generus.total_hafalan === 0);
 
       if (!data.hasil.length) {
@@ -571,7 +699,7 @@
 
       const resultTable = createTable(
         ['Nama', 'Kelas', 'Jenjang', 'Hafal', 'Total', '% Hasil', 'Bagikan'],
-        'Hasil hafalan berdasarkan tugas Doa & Surat yang berlaku untuk kelompok masing-masing.'
+        'Hasil hafalan berdasarkan tugas bertipe Hafal / Belum yang berlaku untuk kelompok masing-masing.'
       );
 
       for (const generus of data.hasil) {
@@ -743,6 +871,7 @@
     }
 
     function render() {
+      syncCategoriesFromData();
       renderTasks();
       renderScores();
       renderResults();
@@ -764,7 +893,12 @@
 
         if (afterSuccess) afterSuccess();
 
-        data = await api(penilaianUrl());
+        const [freshData, kategoriRes] = await Promise.all([
+          api(penilaianUrl()),
+          api('/api/kategori-materi'),
+        ]);
+        data = freshData;
+        kategoriData = Array.isArray(kategoriRes.kategori) ? kategoriRes.kategori : [];
         showNotice(successMessage);
       } catch (error) {
         if (saved) {
@@ -782,6 +916,87 @@
         render();
       }
     }
+
+    kategoriEditId.addEventListener('change', () => {
+      const selected = categories.find((c) => String(c.id) === kategoriEditId.value);
+      if (selected) {
+        kategoriNamaInput.value = selected.nama;
+        kategoriTipeInput.value = selected.tipe_nilai;
+      } else {
+        kategoriNamaInput.value = '';
+        kategoriTipeInput.value = 'bisa_tidak';
+      }
+      syncKategoriFormState();
+    });
+
+    function submitUpdateKategori() {
+      if (!isAdmin() || busy) return;
+      const id = kategoriEditId.value;
+      if (!id) return;
+      const nama = kategoriNamaInput.value.trim();
+      if (!nama || nama.length > 100) {
+        showError('Nama kategori harus berisi 1–100 karakter.');
+        kategoriNamaInput.focus();
+        return;
+      }
+      mutate(
+        () => api('/api/kategori-materi/' + encodeURIComponent(id), {
+          method: 'PATCH',
+          body: JSON.stringify({
+            nama,
+            tipe_nilai: kategoriTipeInput.value,
+          }),
+        }),
+        'Kategori materi diperbarui.',
+        () => resetKategoriForm()
+      );
+    }
+
+    kategoriForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      if (!isAdmin() || busy) return;
+      if (kategoriEditId.value !== '') {
+        submitUpdateKategori();
+        return;
+      }
+      const nama = kategoriNamaInput.value.trim();
+      if (!nama || nama.length > 100) {
+        showError('Nama kategori harus berisi 1–100 karakter.');
+        kategoriNamaInput.focus();
+        return;
+      }
+      mutate(
+        () => api('/api/kategori-materi', {
+          method: 'POST',
+          body: JSON.stringify({
+            nama,
+            tipe_nilai: kategoriTipeInput.value,
+          }),
+        }),
+        'Kategori materi ditambahkan.',
+        () => resetKategoriForm()
+      );
+    });
+
+    kategoriUbahBtn.addEventListener('click', () => {
+      submitUpdateKategori();
+    });
+
+    kategoriHapusBtn.addEventListener('click', () => {
+      if (!isAdmin() || busy) return;
+      const id = kategoriEditId.value;
+      if (!id) return;
+      const selected = categories.find((c) => String(c.id) === id);
+      const label = selected ? selected.nama : 'kategori ini';
+      if (!window.confirm('Hapus kategori "' + label + '"?')) return;
+      mutate(
+        () => api('/api/kategori-materi/' + encodeURIComponent(id), {
+          method: 'DELETE',
+        }),
+        'Kategori materi dihapus.',
+        () => resetKategoriForm()
+      );
+    });
 
     taskForm.addEventListener('submit', (event) => {
       event.preventDefault();
@@ -837,9 +1052,10 @@
 
     async function initialize() {
       try {
-        const [session, initialData] = await Promise.all([
+        const [session, initialData, kategoriRes] = await Promise.all([
           api('/api/me'),
           api(penilaianUrl()),
+          api('/api/kategori-materi'),
           muatPilihanKelas(),
         ]);
 
@@ -851,6 +1067,7 @@
         }
 
         data = initialData;
+        kategoriData = Array.isArray(kategoriRes.kategori) ? kategoriRes.kategori : [];
         render();
       } catch (error) {
         showError(error.message || 'Halaman belum berhasil dimuat.');

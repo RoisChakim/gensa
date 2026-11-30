@@ -301,7 +301,111 @@ async function main() {
       assert.equal(dbRow.rows[0].count, 1);
     });
 
-    await check('Halaman UI memuat form Wilayah lengkap, Riwayat Kehadiran, tombol WA, dan jadwal tanpa teks rusak', async () => {
+    await check('Admin dapat CRUD kategori materi, non-admin 403, dan validasi nilai sesuai tipe kategori', async () => {
+      const list = await request('GET', '/api/kategori-materi', undefined, adminCookie);
+      assert.equal(list.response.status, 200);
+      assert.ok(Array.isArray(list.data.kategori));
+      assert.ok(list.data.kategori.some((k) => k.kode === 'doa_surat' && k.tipe_nilai === 'hafal_belum'));
+      assert.ok(list.data.kategori.some((k) => k.kode === 'makna_pegon' && k.tipe_nilai === 'bisa_tidak'));
+      assert.ok(list.data.kategori.some((k) => k.kode === 'praktik_solat' && k.tipe_nilai === 'bisa_tidak'));
+
+      const namaKat = `Tajwid S15 ${suffix}`;
+      const created = await request('POST', '/api/kategori-materi', {
+        nama: namaKat,
+        tipe_nilai: 'bisa_tidak',
+      }, adminCookie);
+      assert.equal(created.response.status, 201);
+      const kat = created.data.kategori;
+      assert.equal(kat.nama, namaKat);
+      assert.equal(kat.tipe_nilai, 'bisa_tidak');
+
+      // Duplikat nama (case-insensitive) ditolak 409
+      const dup = await request('POST', '/api/kategori-materi', {
+        nama: namaKat.toUpperCase(),
+        tipe_nilai: 'bisa_tidak',
+      }, adminCookie);
+      assert.equal(dup.response.status, 409);
+
+      // Non-admin ditolak 403
+      assert.equal((await request('POST', '/api/kategori-materi', { nama: 'Ilegal', tipe_nilai: 'bisa_tidak' }, otherKelompokCookie)).response.status, 403);
+      assert.equal((await request('PATCH', `/api/kategori-materi/${kat.id}`, { nama: 'Ilegal' }, otherKelompokCookie)).response.status, 403);
+      assert.equal((await request('DELETE', `/api/kategori-materi/${kat.id}`, undefined, otherKelompokCookie)).response.status, 403);
+
+      // Ubah nama & tipe nilai sebelum ada penilaian
+      const namaUbah = `Tajwid Hafalan ${suffix}`;
+      const updated = await request('PATCH', `/api/kategori-materi/${kat.id}`, {
+        nama: namaUbah,
+        tipe_nilai: 'hafal_belum',
+      }, adminCookie);
+      assert.equal(updated.response.status, 200);
+      assert.equal(updated.data.kategori.nama, namaUbah);
+      assert.equal(updated.data.kategori.tipe_nilai, 'hafal_belum');
+
+      // Buat tugas di kategori baru
+      const tugas = await request('POST', '/api/tugas', {
+        judul: `Hukum Nun Mati ${suffix}`,
+        kategori: kat.kode,
+      }, adminCookie);
+      assert.equal(tugas.response.status, 201);
+      const tugasId = tugas.data.tugas.id;
+
+      // Kategori yang masih dipakai tugas tidak bisa dihapus (409)
+      const delInUse = await request('DELETE', `/api/kategori-materi/${kat.id}`, undefined, adminCookie);
+      assert.equal(delInUse.response.status, 409);
+
+      // Nilai harus cocok dengan tipe_nilai kategori ('hafal_belum')
+      const badNilai = await request('POST', '/api/penilaian', {
+        generus_id: generusId,
+        tugas_id: tugasId,
+        nilai: 'bisa',
+      }, adminCookie);
+      assert.equal(badNilai.response.status, 400);
+
+      const okNilai = await request('POST', '/api/penilaian', {
+        generus_id: generusId,
+        tugas_id: tugasId,
+        nilai: 'hafal',
+      }, adminCookie);
+      assert.equal(okNilai.response.status, 200);
+
+      // Ubah tipe_nilai ditolak 409 setelah ada penilaian
+      const lockTipe = await request('PATCH', `/api/kategori-materi/${kat.id}`, {
+        tipe_nilai: 'bisa_tidak',
+      }, adminCookie);
+      assert.equal(lockTipe.response.status, 409);
+
+      // Kategori baru tanpa tugas dapat dihapus
+      const tempKat = await request('POST', '/api/kategori-materi', {
+        nama: `Kategori Hapus ${suffix}`,
+        tipe_nilai: 'bisa_tidak',
+      }, adminCookie);
+      assert.equal(tempKat.response.status, 201);
+      const delTemp = await request('DELETE', `/api/kategori-materi/${tempKat.data.kategori.id}`, undefined, adminCookie);
+      assert.equal(delTemp.response.status, 200);
+    });
+
+    await check('Halaman UI memuat form Wilayah lengkap, Riwayat Kehadiran, tombol WA, CRUD Kategori Materi, dan Dashboard tanpa Jalan Pintas', async () => {
+      const dashboard = await request('GET', '/dashboard.html', undefined, adminCookie);
+      assert.equal(dashboard.response.status, 200);
+      assert.ok(!dashboard.text.includes('Jalan Pintas'));
+      assert.ok(!dashboard.text.includes('accountShortcut'));
+      assert.ok(dashboard.text.includes('Generus x Kendel'));
+      assert.ok(!dashboard.text.includes('GENSA'));
+
+      const loginPage = await request('GET', '/login.html');
+      assert.equal(loginPage.response.status, 200);
+      assert.ok(loginPage.text.includes('Generus x Kendel'));
+      assert.ok(!loginPage.text.includes('GENSA'));
+
+      const materi = await request('GET', '/materi.html', undefined, adminCookie);
+      assert.equal(materi.response.status, 200);
+      assert.ok(materi.text.includes('kategori-section'));
+      assert.ok(materi.text.includes('kategori-form'));
+      assert.ok(materi.text.includes('kategori-edit-id'));
+      assert.ok(materi.text.includes('kategori-tambah-btn'));
+      assert.ok(materi.text.includes('kategori-ubah-btn'));
+      assert.ok(materi.text.includes('kategori-hapus-btn'));
+
       const akun = await request('GET', '/akun.html', undefined, adminCookie);
       assert.equal(akun.response.status, 200);
       assert.ok(akun.text.includes('ubahDaerahForm'));

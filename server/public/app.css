@@ -1,4 +1,4 @@
-/* GENSA — stylesheet bersama (Sesi 13F).
+/* Generus x Kendel — stylesheet bersama (Sesi 13F).
    Satu sumber tampilan untuk semua halaman: palet krem hangat #F6F1E9,
    coklat #8A5A33 tanpa gradasi, sage #5F7A57/#7C9A6E. Tanpa latar gelap,
    tanpa neon. Mobile-first: sidebar jadi menu buka/tutup di <=860px,
@@ -81,9 +81,9 @@ html[data-nav-role="admin"] #accountLink{display:flex !important}
   display:flex;flex-direction:column;gap:4px;position:sticky;top:0;height:100vh;left:0;overflow-y:auto;height:100dvh}
 .sidebar .brand-row{padding:2px 8px 14px;border-bottom:1px solid var(--line);margin-bottom:14px}
 .brand-row{display:flex;align-items:center;gap:12px;margin-bottom:20px;flex-shrink:0}
-.brand-logo{width:34px;height:42px;border-radius:10px;flex:0 0 34px;overflow:hidden;background:none}
+.brand-logo{width:42px;height:42px;border-radius:10px;flex:0 0 42px;overflow:hidden;background:none}
 .brand-logo img{width:100%;height:100%;object-fit:cover;display:block}
-.brand-name{font-size:18px;font-weight:800;letter-spacing:-.01em;line-height:1.2}
+.brand-name{font-size:15.5px;font-weight:800;letter-spacing:-.01em;line-height:1.2}
 .brand-sub{font-size:12.5px;color:var(--muted)}
 .side-link{display:flex;align-items:center;gap:11px;padding:10px 12px;border-radius:10px;color:var(--muted);
   background:none;border:none;width:100%;text-align:left;font-size:14px;font-weight:600;text-decoration:none}

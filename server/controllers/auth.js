@@ -321,30 +321,30 @@ async function kirimEmailAkunBaru({ email, initialPassword, loginLink }) {
     await transporter.sendMail({
       from: SMTP_FROM,
       to: email,
-      subject: 'Akun GENSA baru Anda telah dibuat',
+      subject: 'Akun Generus x Kendel baru Anda telah dibuat',
       text:
         `Assalamu'alaikum warahmatullahi wabarakatuh,\n\n` +
-        `Akun GENSA Anda telah dibuat oleh Admin. Berikut informasi untuk masuk:\n` +
+        `Akun Generus x Kendel Anda telah dibuat oleh Admin. Berikut informasi untuk masuk:\n` +
         `- Email: ${email}\n` +
         `- Password sementara: ${initialPassword}\n\n` +
         `Silakan masuk melalui tautan berikut:\n${loginLink}\n\n` +
         `Demi keamanan, Anda wajib mengganti password saat pertama kali masuk.\n\n` +
         `Semoga kita semua selalu diberikan aman, selamat, lancar, dan barokah dunia akhirat.\n\n` +
         `Syukur alhamdulillahi jaza kumullohu khoiro.\n` +
-        `GENSA — Platform Manajemen Generus`,
+        `Generus x Kendel — Platform Manajemen Generus`,
       html: `
         <div style="background-color: #F6F1E9; color: #2C2620; padding: 24px; font-family: sans-serif; line-height: 1.6;">
           <p style="margin-top: 0;">Assalamu&#39;alaikum warahmatullahi wabarakatuh,</p>
-          <p>Akun GENSA Anda telah dibuat oleh Admin. Berikut informasi untuk masuk:</p>
+          <p>Akun Generus x Kendel Anda telah dibuat oleh Admin. Berikut informasi untuk masuk:</p>
           <table style="border-collapse: collapse; margin: 14px 0;">
             <tr><td style="padding: 4px 14px 4px 0; color: #7A6F61;"><strong>Email</strong></td><td>${safeEmail}</td></tr>
             <tr><td style="padding: 4px 14px 4px 0; color: #7A6F61;"><strong>Password sementara</strong></td><td><code style="font-size: 15px; background: #FFFDF8; padding: 2px 6px; border: 1px solid #DCCFB6; border-radius: 4px;">${safePassword}</code></td></tr>
           </table>
-          <p><a href="${safeLink}" style="color: #5F7A57; font-weight: 700;">Masuk ke GENSA</a></p>
+          <p><a href="${safeLink}" style="color: #5F7A57; font-weight: 700;">Masuk ke Generus x Kendel</a></p>
           <p style="font-size: 13px; color: #7A6F61;">Demi keamanan, Anda wajib mengganti password saat pertama kali masuk.</p>
           <p>Semoga selalu diberikan aman, selamat, lancar, dan barokah dunia akhirat.</p>
           <p style="margin-bottom: 4px;"><strong>Syukur alhamdulillahi jaza kumullohu khoiro.</strong></p>
-          <p style="font-size: 13px; color: #7A6F61; margin-top: 0;">GENSA — Platform Manajemen Generus</p>
+          <p style="font-size: 13px; color: #7A6F61; margin-top: 0;">Generus x Kendel — Platform Manajemen Generus</p>
         </div>
       `,
     });
@@ -377,16 +377,16 @@ async function kirimEmailReset(email, link) {
     await transporter.sendMail({
       from: SMTP_FROM,
       to: email,
-      subject: 'Reset password GENSA',
-      text: `Halo,\n\nAnda meminta reset password akun GENSA (${email}).\nBuka tautan berikut dalam 1 jam untuk membuat password baru:\n${link}\n\nBila Anda tidak meminta reset ini, abaikan email ini.\n\nGENSA — Platform Manajemen Generus`,
+      subject: 'Reset password Generus x Kendel',
+      text: `Halo,\n\nAnda meminta reset password akun Generus x Kendel (${email}).\nBuka tautan berikut dalam 1 jam untuk membuat password baru:\n${link}\n\nBila Anda tidak meminta reset ini, abaikan email ini.\n\nGenerus x Kendel — Platform Manajemen Generus`,
       html: `
         <div style="background-color: #F6F1E9; color: #8A5A33; padding: 20px; font-family: sans-serif;">
           <p>Halo,</p>
-          <p>Anda meminta reset password akun GENSA (${safeEmail}).</p>
+          <p>Anda meminta reset password akun Generus x Kendel (${safeEmail}).</p>
           <p>Buka tautan berikut dalam 1 jam untuk membuat password baru:</p>
           <p><a href="${safeLink}" style="color: #5F7A57;">Buat password baru</a></p>
           <p>Bila Anda tidak meminta reset ini, abaikan email ini.</p>
-          <p>GENSA — Platform Manajemen Generus</p>
+          <p>Generus x Kendel — Platform Manajemen Generus</p>
         </div>
       `,
     });

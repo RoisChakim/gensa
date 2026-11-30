@@ -16,6 +16,15 @@ async function readMateriBody(req) {
   return body;
 }
 
+async function listKategoriMateriRows(client = db) {
+  const result = await client.query(
+    `SELECT id, kode, nama, tipe_nilai, urutan, created_at, updated_at
+       FROM kategori_materi
+      ORDER BY urutan ASC, id ASC`
+  );
+  return result.rows;
+}
+
 // getMateriTugas — diubah Sesi 13A: filter kelas_id/tahun_ajaran/kategori + kelas_nama.
 
 async function getMateriTugas(db, auth, filters = {}) {
@@ -28,10 +37,12 @@ async function getMateriTugas(db, auth, filters = {}) {
   // Predikat statis ini menerapkan lingkup yang sama tanpa interpolasi SQL.
   // t.* sudah mencakup t.kelas_id dan t.tahun_ajaran.
   const result = await db.query(
-    `SELECT t.*, k.nama AS kelompok_nama, kl.nama AS kelas_nama
+    `SELECT t.*, k.nama AS kelompok_nama, kl.nama AS kelas_nama,
+            km.nama AS kategori_nama, km.tipe_nilai AS kategori_tipe_nilai
        FROM tugas t
        LEFT JOIN kelompok k ON k.id = t.kelompok_id
        LEFT JOIN kelas kl ON kl.id = t.kelas_id
+       LEFT JOIN kategori_materi km ON km.kode = t.kategori
       WHERE (
         $1::text IN ('admin', 'daerah')
         OR (
@@ -46,7 +57,7 @@ async function getMateriTugas(db, auth, filters = {}) {
         AND ($4::integer IS NULL OR t.kelas_id = $4)
         AND ($5::integer IS NULL OR t.tahun_ajaran = $5)
         AND ($6::text IS NULL OR t.kategori::text = $6)
-      ORDER BY t.kategori, t.judul, t.id`,
+      ORDER BY COALESCE(km.urutan, 9999), t.kategori, t.judul, t.id`,
     [
       role,
       auth.user.desa_id ?? null,
@@ -132,9 +143,10 @@ async function ambilPenilaian(req, auth) {
            (COUNT(*) FILTER (WHERE p.nilai = 'hafal'))::integer AS hafal,
            COUNT(*)::integer AS total_hafalan
          FROM tugas t
+         JOIN kategori_materi km ON km.kode = t.kategori
          LEFT JOIN penilaian p
            ON p.tugas_id = t.id AND p.generus_id = g.id
-         WHERE t.kategori = 'doa_surat'
+         WHERE km.tipe_nilai = 'hafal_belum'
            AND (t.kelompok_id IS NULL OR t.kelompok_id = g.kelompok_id)
        ) hitungan
        WHERE ${where} AND g.status = 'approved'
@@ -158,4 +170,6 @@ async function ambilPenilaian(req, auth) {
   };
 }
 
-module.exports = { readMateriBody, getMateriTugas, ambilPenilaian };
+module.exports = {
+  readMateriBody, listKategoriMateriRows, getMateriTugas, ambilPenilaian,
+};

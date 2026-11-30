@@ -36,7 +36,7 @@ async function main() {
         stopped = once(server, 'exit');
         await new Promise((resolve, reject) => {
           const timer = setTimeout(() => reject(new Error('Server tes tidak siap.')), 10000);
-          server.stdout.on('data', (chunk) => { if (chunk.toString().includes('Server GENSA berjalan')) { clearTimeout(timer); resolve(); } });
+          server.stdout.on('data', (chunk) => { if (chunk.toString().includes('Server Generus x Kendel berjalan')) { clearTimeout(timer); resolve(); } });
           server.once('exit', () => { clearTimeout(timer); reject(new Error('Server tes berhenti; pastikan port 3102 kosong.')); });
           server.once('error', reject);
         });

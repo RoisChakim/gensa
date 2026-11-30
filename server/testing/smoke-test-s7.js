@@ -229,8 +229,8 @@ async function main() {
       manifest.response.headers.get('content-type') || '',
       /application\/manifest\+json/i
     );
-    assert.equal(manifest.data.name, 'GENSA — Sistem Manajemen Generus');
-    assert.equal(manifest.data.short_name, 'GENSA');
+    assert.equal(manifest.data.name, 'Generus x Kendel — Sistem Manajemen Generus');
+    assert.equal(manifest.data.short_name, 'Generus x Kendel');
     assert.equal(manifest.data.start_url, '/');
     assert.equal(manifest.data.display, 'standalone');
     assert.ok(Array.isArray(manifest.data.icons));
@@ -249,7 +249,7 @@ async function main() {
     const sw = await request('GET', '/sw.js');
     assert.equal(sw.response.status, 200);
     assert.match(sw.response.headers.get('content-type') || '', /javascript/i);
-    assert.match(sw.text, /gensa-v2/);
+    assert.match(sw.text, /generus-x-kendel-v\d+/);
     assert.match(sw.text, /\/dashboard\.html/);
     assert.match(sw.text, /\/generus\.html/);
     assert.match(sw.text, /\/akun\.html/);

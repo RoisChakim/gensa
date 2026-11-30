@@ -138,7 +138,7 @@ function parseTugasFilters(req) {
 
   if (params.has('kategori')) {
     const kategori = params.get('kategori');
-    if (!['doa_surat', 'makna_pegon', 'praktik_solat'].includes(kategori)) {
+    if (typeof kategori !== 'string' || !/^[a-z0-9_]{1,60}$/.test(kategori)) {
       fail(400, 'Kategori tugas tidak valid.');
     }
     filters.kategori = kategori;

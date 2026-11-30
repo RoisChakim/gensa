@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gensa-v17';
+const CACHE_NAME = 'generus-x-kendel-v19';
 const CORE = [
   '/login.html',
   '/dashboard.html',
