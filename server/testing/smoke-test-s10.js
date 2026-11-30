@@ -477,7 +477,7 @@ async function main() {
     const izin = await request('GET', '/izin.html');
     assert.equal(izin.response.status, 200);
     assert.ok(izin.text.includes('Kirim izin'));
-    assert.ok(izin.text.includes('Scan barcode'));
+    assert.ok(izin.text.includes('Pindai QR dari kartu'));
 
     const kelola = await request('GET', '/izin-kelola.html');
     assert.equal(kelola.response.status, 200);

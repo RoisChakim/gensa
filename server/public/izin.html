@@ -7,26 +7,68 @@
   <meta name="referrer" content="no-referrer">
   <title>Kirim izin — Generus x Kendel</title>
   <link rel="manifest" href="/manifest.json">
-    <link rel="stylesheet" href="/app.css">
+  <link rel="stylesheet" href="/app.css">
   <style>
-    .kartu{padding:16px}
-    .aksi button{width:100%}
+    .izin-page{max-width:560px;margin:0 auto;padding:32px 18px 40px}
+    .izin-brand{display:flex;align-items:center;gap:12px;margin-bottom:32px}
+    .izin-brand img{width:42px;height:42px;border-radius:12px}
+    .izin-brand strong{display:block;font-size:16px}
+    .izin-brand span,.izin-footer{font-size:13px;color:var(--muted)}
+    .izin-intro{margin-bottom:24px}
+    .izin-intro h1{font-size:30px;margin-bottom:10px}
+    .izin-intro p{color:var(--muted);margin:0}
+    .izin-kegiatan{background:var(--card2);border-left:4px solid var(--sage)}
+    .izin-kegiatan h2{font-size:13px;color:var(--sage);margin-bottom:8px}
+    .izin-kegiatan p{margin:0;font-weight:600;line-height:1.7}
+    .izin-page .kartu{padding:24px;border-radius:18px}
+    .izin-page legend{font-size:20px;font-weight:750;margin-bottom:8px}
+    .izin-langkah{display:block;color:var(--sage);font-size:12px;letter-spacing:.06em;margin-bottom:8px;text-transform:uppercase}
+    .izin-petunjuk{color:var(--muted);margin-bottom:24px}
+    .izin-page input,.izin-page select,.izin-page textarea{font-size:16px;border-radius:10px}
+    .izin-page .aksi button{width:100%;min-height:48px;border-radius:10px;font-weight:700}
+    .izin-page button.secondary{background:var(--card);border:1px solid var(--line2);color:var(--sage)}
+    .izin-page #periksa,.izin-page #kirim{background:var(--btn);color:#fff;border-color:var(--btn)}
+    .izin-page .bantuan{font-size:13px;line-height:1.65}
+    .izin-page video{width:100%;max-height:320px;border-radius:12px;margin-top:16px;object-fit:cover}
+    .izin-nama{padding:14px 16px;background:var(--bg);border-radius:10px}
+    .izin-nama p{margin:0}
+    .izin-nama .tag{display:inline-block;margin-top:6px}
+    .izin-catatan{margin:20px 0 0;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px;text-align:center}
+    .izin-footer{text-align:center;margin-top:24px}
+    @media(min-width:600px){.izin-page{padding-top:48px}.izin-page .kartu{padding:28px}}
+    @media(min-width:900px){
+      .izin-page{max-width:1000px}
+      .izin-layout{display:grid;grid-template-columns:340px minmax(0,1fr);gap:24px;align-items:start}
+    }
   </style>
   <script src="/jsQR.js" defer></script>
 </head>
 <body>
-  <main>
-    <h1>Kirim izin</h1>
-    <p id="info-kegiatan">Memuat kegiatan…</p>
+  <main class="izin-page">
+    <header class="izin-brand">
+      <img src="/icon-192.png" alt="" width="42" height="42">
+      <div><strong>Generus x Kendel</strong><span>Form izin pengajian</span></div>
+    </header>
+    <div class="izin-intro">
+      <h1>Ajukan izin tidak hadir</h1>
+      <p>Berhalangan ikut pengajian? Sampaikan izinmu di sini.</p>
+    </div>
+    <div class="izin-layout">
+    <section class="kartu izin-kegiatan" aria-labelledby="judul-kegiatan">
+      <h2 id="judul-kegiatan">Informasi kegiatan</h2>
+      <p id="info-kegiatan">Memuat kegiatan…</p>
+    </section>
 
+    <div>
     <p id="pesan" role="status" aria-live="polite" hidden></p>
 
     <form id="form-izin" class="kartu" hidden>
       <fieldset id="pilihan">
-        <legend>Verifikasi kode</legend>
+        <legend><span class="izin-langkah">Langkah 1 dari 2</span>Verifikasi kode</legend>
+        <p class="izin-petunjuk">Gunakan kode pada kartu generus untuk melanjutkan.</p>
 
         <div class="bidang">
-          <label for="kode">Kode manual / kode QR</label>
+          <label for="kode">Kode generus</label>
           <input
             id="kode"
             type="text"
@@ -38,9 +80,8 @@
             aria-describedby="bantuan-kode"
           >
           <p id="bantuan-kode" class="bantuan">
-            Masukkan kode manual 6 karakter atau tempel token QR
-            32 karakter milik generus. Nama akan tampil setelah
-            kode berhasil diperiksa.
+            Masukkan kode manual 6 karakter atau tempel kode QR
+            32 karakter dari kartu. Nama akan muncul setelah kode diperiksa.
           </p>
 
           <div class="aksi">
@@ -49,7 +90,7 @@
               type="button"
               class="secondary"
               hidden
-            >Scan barcode</button>
+            >Pindai QR dari kartu</button>
 
             <button
               id="hentikan-scan"
@@ -80,9 +121,10 @@
       </fieldset>
 
       <fieldset id="rincian" hidden disabled>
-        <legend>Isi izin</legend>
+        <legend><span class="izin-langkah">Langkah 2 dari 2</span>Isi izin</legend>
+        <p class="izin-petunjuk">Pastikan namanya sesuai, lalu isi alasan tidak hadir.</p>
 
-        <div class="bidang">
+        <div class="bidang izin-nama">
           <p>Nama generus<br><span id="nama-generus" class="tag"></span></p>
         </div>
 
@@ -109,7 +151,11 @@
           <button id="kirim" type="submit">Kirim izin</button>
         </div>
       </fieldset>
+      <p class="izin-catatan">Izin yang dikirim akan diperiksa oleh pengurus kelompok.</p>
     </form>
+    </div>
+    </div>
+    <footer class="izin-footer">Generus x Kendel · Bersama membina generasi</footer>
   </main>
 
   <script>
@@ -258,7 +304,7 @@
         form.hidden = false;
       } catch (error) {
         form.hidden = true;
-        infoKegiatan.textContent = '';
+        infoKegiatan.textContent = 'Kegiatan belum dapat ditampilkan. Periksa kembali tautan dari pengurus.';
         beriPesan(error.message, 'error');
       }
     }

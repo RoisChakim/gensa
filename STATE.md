@@ -4,6 +4,13 @@
 > sesi. Tujuannya: lanjut kerja tanpa baca ulang semua file (hemat token)
 > dan progres tidak hilang walau kena limit.
 
+## Pembaruan 2026-11-30: tampilan link izin publik
+
+- `server/public/izin.html`: header identitas, judul/petunjuk singkat, kartu kegiatan, formulir dengan penanda dua langkah, tombol utama coklat dan pindai QR sekunder, serta catatan persetujuan. Desktop memakai dua kolom seperti referensi SIM Generus; HP satu kolom dengan palet krem/coklat/sage.
+- Verifikasi kode sebelum nama ditampilkan, validasi alasan, API, rate limit, dan query tetap memakai alur yang ada. Pesan kegiatan gagal dimuat kini memberi petunjuk memeriksa tautan.
+- Validasi: npm test 9/9 lulus; git diff --check lulus. Browser lokal dengan respons API contoh: perpindahan verifikasi ke rincian dan alasan izin wajib bekerja. Emulasi 390px tidak overflow, tombol 48px; screenshot mobile diperiksa.
+- Belum: pengiriman izin nyata, kamera HP nyata, dan deploy. Langkah berikut: tinjau tampilan dengan tautan kegiatan asli sebelum publikasi. File pengguna `server/x kendel.jpg` tidak diubah.
+
 ## Status terbaru (2026-11-28 — pembaruan pasca-Sesi 14)
 
 Ringkasan hal baru yang **belum tercatat** di riwayat Sesi 1–14 di bawah, serta pemetaan singkat **mana yang sudah** dan **mana yang belum**:
